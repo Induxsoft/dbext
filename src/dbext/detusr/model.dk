@@ -184,7 +184,7 @@ module "Privilegios por Tipo de Elementos de Datos.:detusr"
         }
     }
 
-    function evaluateFilters(&params)
+    function evaluateFilters(&db,&params)
     {
         conditions = ""
 
@@ -203,7 +203,7 @@ module "Privilegios por Tipo de Elementos de Datos.:detusr"
     {
         do dbr.apps.action.grant("XB90")
 
-        do detusr.evaluateFilters(params)
+        do detusr.evaluateFilters(db,params)
         new data
         {
             @"data*": entity.list(db,params)
