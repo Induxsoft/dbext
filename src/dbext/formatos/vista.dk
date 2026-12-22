@@ -1,0 +1,123 @@
+#include "dkli.dkh"
+#set "meta-xml-declaration" "<!DOCTYPE html>\r\n"
+#!
+// Página de un PDF ya producido: /!/dbext/formato-pdf/<id>/. Como webshell/print-view, se abre sin sesión para poder
+// compartir el enlace; el id no se puede adivinar. Con ?pdf=1 (o ?pdf=2, para descargar) responde el archivo.
+module "formato-pdf"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "uielements.v12.dkl"
+    #include "webshell/_lib/icons.dk"
+
+    ref @_HEADERS = @@(@http_context,"&request/headers")
+    ref @_GET = @@(@http_context,"&request/get")
+    id = tolower(@@(@_GET,"$_entity_id"))
+    base = "data/print-view-files/" + id
+    @existe = @false
+    if length(id) >= 32 && ranydiffchars(id,"0123456789abcdef-","") == id { @existe = file.exists(base + ".pdf") }
+
+    @nombre = "documento"
+    if @existe && file.exists(base + ".json")
+    {
+        ref info = from.json(file.rtext(base + ".json"))
+        @nombre = @@(info,"$nombre")
+    }
+
+    if @existe && @@(@_GET,"#pdf") > 0
+    {
+        limpio = ranydiffchars(@nombre,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._- ","_")
+        @http_context<"response/headers/Content-Type">: "application/pdf"
+        @http_context<"response/headers/Content-Disposition">: ifstr(@@(@_GET,"#pdf") == 2,"attachment","inline") + "; filename=\"" + limpio + ".pdf\""
+        @http_context<"response/output">: "binary"
+        @http_context<"response/binary*">: file.rbytes(base + ".pdf")
+        return
+    }
+
+    print_buttons::
+    {
+        if not(@existe) { return 0 }
+        cls = "btn btn-sm border-secondary induxsoft-corners btn-main-action"
+        #$
+        button(class="#<cls>" type="button" id="btn-imprimir" title="Imprimir"){$"#<@ICON_PRINTER> Imprimir"}
+        a(class="#<cls>" href="?pdf=2" id="btn-descargar"){$"Descargar"}
+        button(class="#<cls>" type="button" id="btn-share"){$"#<@ICON_SHARE> Compartir"}
+        #!
+    }
+    point buttons to print_buttons
+    new nav_config
+    {
+        @"title": @nombre
+        @"urlexit": "javascript:window.close()"
+        @"buttons*": buttons
+        member @"hidden"
+        {
+            @"print": @true
+            @"send": parse.bool(@@(@_GET,"$shared"))
+            @"copy": @true
+            @"csv": @true
+            @"refresh": @true
+            @"exit": parse.bool(@@(@_GET,"$shared"))
+        }
+    }
+    #$
+    html(lang="es-MX")
+    {
+        head
+        {
+            meta(charset="UTF-8")
+            meta(name="viewport" content="width=device-width, initial-scale=1.0")
+            title{"#<@nombre>"}
+        }
+        body
+        {
+            div(id="view")
+            {
+                section(class="container-fluid" id="top_area")
+                {
+                    #!
+                    do uie.printV12FormBar(nav_config)
+                    #$
+                }
+                section(class="container-fluid" id="work_area")
+                {
+                    #!
+                    if @existe
+                    {
+                        #$
+                        iframe(id="pdf" src="?pdf=1" title="#<@nombre>" style="width:100%; height:calc(100vh - 6rem); border:0;"){""}
+                        #!
+                    }
+                    else
+                    {
+                        #$ p(class="text-center my-5"){$"El documento ya no está disponible. Los enlaces tienen una vigencia de 15 días."}
+                        #!
+                    }
+                    #$
+                }
+            }
+            script(type="text/javascript")
+            {$'
+                document.addEventListener("DOMContentLoaded", () => {
+                    const marco = document.getElementById("pdf");
+                    // Los teléfonos no muestran PDF dentro de una página: se abre directo
+                    if (marco && navigator.pdfViewerEnabled === false) {
+                        marco.outerHTML = `<p class="text-center my-5"><a class="btn btn-primary" href="?pdf=1">Abrir el PDF</a></p>`;
+                    }
+                    document.getElementById("btn-imprimir")?.addEventListener("click", () => {
+                        const m = document.getElementById("pdf");
+                        if (!m) { window.location.href = "?pdf=1"; return; }
+                        try { m.contentWindow.focus(); m.contentWindow.print(); }
+                        catch { window.open("?pdf=1", "_blank"); }
+                    });
+                    document.getElementById("btn-share")?.addEventListener("click", () => {
+                        const url = InduxsoftCrudlModel.UrlAddParameter(window.location.href,"shared","true");
+                        navigator.clipboard.writeText(url)
+                        .then(() => { alert("Se copió el enlace al portapapeles.") })
+                        .catch(() => { prompt("Copia el enlace:", url) });
+                    });
+                });
+            '}
+        }
+    }
+}

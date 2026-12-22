@@ -24,6 +24,7 @@ module "list"
             {
                 a(href="./" class="btn btn-sm border-secondary induxsoft-corners btn-main-action no-print" title="Refrescar"){$"#<@@(@icons,'ARROW_CLOCKWISE')>"}
                 a(href="#<replace(@DBEXT_ADD_EDIT_BLOCKDOCS, '@id', '_new')>" class="btn btn-sm border-secondary induxsoft-corners btn-main-action no-print"){$"Agregar"}
+                a(href="/!/dbext/formatos/" class="btn btn-sm border-secondary induxsoft-corners btn-main-action no-print" title="Formatos de impresión en PDF por tipo de documento y serie"){$"Formatos"}
                 button(class="btn btn-sm border-secondary induxsoft-corners btn-main-action no-print" title="Imprimir" onclick="window.print()"){$"#<@@(@icons,'PRINTER')>"}
                 a(href="/" target="_top" class="btn btn-sm border-secondary induxsoft-corners btn-main-action no-print" title="Salir"){$"#<@@(@icons,'X')>"}
             }

@@ -1,0 +1,188 @@
+#include "dkli.dkh"
+#!
+/*
+    Formatos de impresión en PDF, parte pesada: datos del documento (element → XML) y servicio de PDF de Builder.
+
+    El servicio se configura con las variables globales dbext_pdf_url (p. ej. https://pdf.midominio.com/pdf/v1/) y
+    dbext_pdf_secret. La publicación debe tener las operaciones producir y guardar_plantilla con sus rutas en español.
+    La plantilla vive en la base (sys_formato.xslt); el servicio guarda una copia con el uuid del formato como nombre y,
+    si no la tiene (otro servidor, otra URL), se le vuelve a cargar sola.
+
+    Carga el motor de elementos completo: inclúyase solo al imprimir, con la sentencia include y en el cuerpo del punto de
+    entrada (dentro de una función, sus funciones no quedan registradas), junto con los ganchos del elemento si los tiene.
+    Requiere: functions.dkh, serialize.dkh, dbr.dkh, dbr.vars.dkl, dbr.apps.dkl, dbr.security.dkl, dbr.events.dkl,
+    dbr.folios.dkl y dbr.formatos.dkl.
+*/
+module "Formatos de impresión, servicio de PDF:"
+{
+    #include "http.dkh"
+    #include "ddm-element.dkh"
+    #include "element.v12.dkh"
+
+    @FORMATOS_DIR = "data/print-view-files/"
+    @FORMATOS_CACHE = "data/formatos/cache"
+
+    //#region Servicio
+    // {status, ok, message, data*}. Solo lanza error si falta la configuración o no hay respuesta.
+    dbr.formatos.servicio::&db,metodo,ruta,&datos
+    {
+        url = trim(dbr.vars.getd(db,"dbext_pdf_url",""))
+        secret = trim(dbr.vars.getd(db,"dbext_pdf_secret",""))
+        if url == "" || secret == "" { do rise_error(500,"Falta configurar el servicio de PDF (Variables globales, Impresion: dirección y secret).") }
+        if right(url,1) != "/" { url = url + "/" }
+
+        new h
+        {
+            @"Authorization": "Bearer " + secret
+            @"Content-Type": "application/json"
+            @"__timeout": "75000"
+        }
+        res = ""
+        falla = ""
+        codeblock
+        {
+            res = http.text(metodo,url + ruta,h,to.json(datos))
+            exception
+            {
+                falla = last_error()
+                do pop_exception()
+            }
+        }
+        if falla != "" { do rise_error(503,"El servicio de PDF no responde en " + url) }
+
+        new r
+        {
+            @"status": http.status()
+            @"ok": 0
+            @"message": ""
+        }
+        ref j = @null
+        codeblock
+        {
+            ref j = from.json(res)
+            exception
+            {
+                do pop_exception()
+            }
+        }
+        if isnull(j)
+        {
+            r<"message">: "El servicio de PDF respondió " + @@(r,"$status") + " sin decir la causa."
+            if @@(r,"#status") == 403 { r<"message">: "El servicio de PDF rechazó la conexión (403): la IP de este servidor no está autorizada." }
+            return r
+        }
+        r<"ok">: field.dnum(j,"ok",0)
+        if @@(r,"#ok") == 1 { r<"data*">: @@(j,"&data") }
+        else
+        {
+            r<"message">: field.dstr(@@(j,"&error"),"message","Error " + @@(r,"$status"))
+            if @@(r,"#status") == 401 { r<"message">: "El servicio de PDF no reconoce el secret configurado." }
+        }
+        return r
+    }
+
+    // Prueba de conexión: pide una plantilla que no existe; lo correcto es que conteste 404
+    dbr.formatos.probar::&db
+    {
+        new d
+        {
+            @"plantilla": "prueba-de-conexion"
+            @"xml": "<result/>"
+        }
+        ref r = dbr.formatos.servicio(db,"POST","producir",d)
+        if @@(r,"#status") == 404 && contains(@@(r,"$message"),"prueba-de-conexion") { return @true }
+        if @@(r,"#ok") == 1 { return @true }
+        do rise_error(502,"El servicio de PDF contestó, pero no como se esperaba: " + @@(r,"$message"))
+        return @false
+    }
+
+    // Guarda la plantilla en el servicio. El servicio la prueba con la muestra y rechaza la que no produce un PDF.
+    dbr.formatos.cargar::&db,&formato
+    {
+        new d
+        {
+            @"nombre": dbr.formatos.left_text(@@(formato,"$nombre"),120)
+            @"categoria": "V12"
+            @"xslt": @@(formato,"$xslt")
+            @"muestra": dbr.formatos.muestra(db,@@(formato,"$elemento"))
+        }
+        ref r = dbr.formatos.servicio(db,"PUT","plantillas/" + @@(formato,"$uuid"),d)
+        if @@(r,"#ok") != 1 { do rise_error(422,"El servicio de PDF no aceptó la plantilla: " + @@(r,"$message")) }
+        return 1
+    }
+
+    dbr.formatos.left_text::s,n
+    {
+        if length(s) > n { return substring(s,0,n) }
+        return s
+    }
+
+    // PDF de un XML con un formato, en base64
+    dbr.formatos.producir::&db,&formato,xml
+    {
+        new d
+        {
+            @"plantilla": @@(formato,"$uuid")
+            @"xml": xml
+            @"respuesta": "json"
+        }
+        ref r = dbr.formatos.servicio(db,"POST","producir",d)
+        if @@(r,"#status") == 404
+        {
+            // El servicio no tiene la plantilla: se carga desde la base y se repite
+            ref completo = dbr.rec(db,"SELECT * FROM sys_formato WHERE sys_pk = @sys_pk",formato)
+            do dbr.formatos.cargar(db,completo)
+            ref r = dbr.formatos.servicio(db,"POST","producir",d)
+        }
+        if @@(r,"#ok") != 1 { do rise_error(502,"No se pudo producir el PDF: " + @@(r,"$message")) }
+        return @@(r,"$data/contenido_b64")
+    }
+    //#endregion
+
+    //#region Datos
+    dbr.formatos.config::&db,elemento
+    {
+        ref def = dbr.formatos.definicion(db,elemento)
+        ref cfg = elem.v12.config(@@(def,"$models"),@FORMATOS_CACHE)
+        cfg<"db*">: db
+        return cfg
+    }
+
+    // XML de ejemplo del elemento: es el que se descarga para diseñar y el que prueba la plantilla
+    dbr.formatos.muestra::&db,elemento
+    {
+        ref cfg = dbr.formatos.config(db,elemento)
+        ref E = elem.element(elem.model(cfg),elemento)
+        return elem.xml.document(elem.sample(E),"document",elemento,elem.xml.typesof(E))
+    }
+
+    // XML de un documento. Pide el privilegio que declara el elemento en su operación read.
+    dbr.formatos.xml::&db,elemento,id
+    {
+        ref cfg = dbr.formatos.config(db,elemento)
+        new p { @"id": id }
+        ref r = elem.run(cfg,elemento,"read",p,@null)
+        if @@(r,"#ok") != 1 { do rise_error(500,@@(r,"$error/message")) }
+        ref E = elem.element(elem.model(cfg),elemento)
+        return elem.xml.document(@@(r,"&data"),"document",elemento,elem.xml.typesof(E))
+    }
+    //#endregion
+
+    // Guarda el PDF junto a las vistas de impresión y devuelve su página, que se puede abrir y compartir
+    dbr.formatos.publicar::contenido_b64,nombre
+    {
+        id = tolower(uuid())
+        do dir.ensure(@FORMATOS_DIR)
+        do file.wbytes(@FORMATOS_DIR + id + ".pdf",httpres._b64_bytes(contenido_b64))
+        new info { @"nombre": nombre }
+        do file.wtext(@FORMATOS_DIR + id + ".json",to.json(info))
+        return "/!/dbext/formato-pdf/" + id + "/"
+    }
+
+    // Imprime un documento con su formato y devuelve la dirección de la página con el PDF
+    dbr.formatos.imprimir::&db,&formato,id,nombre
+    {
+        xml = dbr.formatos.xml(db,@@(formato,"$elemento"),id)
+        return dbr.formatos.publicar(dbr.formatos.producir(db,formato,xml),nombre)
+    }
+}

@@ -217,6 +217,28 @@
                 "varinput": { "control": "text" }
             },
             {
+                "varname": "dbext_pdf_url",
+                "vardefault": "",
+                "varvalue": "",
+                "varcaption": "Servicio de PDF: dirección",
+                "varhelp": "Dirección de la publicación de PDF de Builder con la que se producen los formatos de impresión, p. ej. https://pdf.midominio.com/pdf/v1/. Sin formatos configurados no se usa.",
+                "vartype": "string",
+                "varinput": {
+                    "control": "text"
+                }
+            },
+            {
+                "varname": "dbext_pdf_secret",
+                "vardefault": "",
+                "varvalue": "",
+                "varcaption": "Servicio de PDF: secret",
+                "varhelp": "Llave de API de esa publicación (dkk_…), con permiso para producir y guardar plantillas.",
+                "vartype": "string",
+                "varinput": {
+                    "control": "text"
+                }
+            },
+            {
                 "varname": "prn_logo1",
                 "vardefault": "",
                 "varvalue": "",

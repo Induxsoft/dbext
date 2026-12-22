@@ -1,0 +1,74 @@
+#include "dkli.dkh"
+#set "meta-xml-declaration" ""
+#!
+// Apoyo de /!/dbext/formatos/: ?op=muestra&elemento=… (XML), ?op=ejemplo&id=… (PDF con datos de muestra), ?op=probar
+module "Servicio de formatos de impresión"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "dbr.apps.dkl"
+    #include "dbr.events.dkl"
+    #include "dbr.security.dkl"
+    #include "dbr.vars.dkl"
+    #include "dbr.folios.dkl"
+    #include "dbr.formatos.dkl"
+
+    responder::&r
+    {
+        @http_context<"response/headers/Content-Type">: "application/json;charset=utf-8"
+        @http_context<"response/output">: "text"
+        @http_context<"response/text">: to.json(r)
+        return 1
+    }
+
+    new res { @"success": @true }
+    codeblock
+    {
+        if @@(@http_context,"$session/user/ids") == "" { do rise_error(401,"La sesión terminó. Vuelve a entrar.") }
+        ref db = @@(@http_context,"&session/idp/database")
+        ref get = @@(@http_context,"&request/get")
+        do dbr.apps.action.grant("XB30")
+        include "dbr.formatos.pdf.dkl"
+
+        switch @@(get,"$op")
+        {
+            case "muestra"
+            {
+                elemento = @@(get,"$elemento")
+                xml = dbr.formatos.muestra(db,elemento)
+                @http_context<"response/headers/Content-Type">: "application/xml;charset=utf-8"
+                @http_context<"response/headers/Content-Disposition">: "attachment; filename=\"" + elemento + ".xml\""
+                // Binario: el sitio envuelve con su plantilla los textos que pide un navegador
+                @http_context<"response/output">: "binary"
+                @http_context<"response/binary*">: httpres._b64_bytes(to.b64(xml,"utf8"))
+                return
+            }
+            case "ejemplo"
+            {
+                ref formato = dbr.rec(db,"SELECT * FROM sys_formato WHERE sys_pk = @id",get)
+                if isnull(formato) { do rise_error(404,"No existe el formato.") }
+                b64 = dbr.formatos.producir(db,formato,dbr.formatos.muestra(db,@@(formato,"$elemento")))
+                new d { @"url": dbr.formatos.publicar(b64,"Ejemplo de " + @@(formato,"$nombre")) }
+                res<"data*">: d
+                break
+            }
+            case "probar"
+            {
+                do dbr.formatos.probar(db)
+                new d { @"ok": 1 }
+                res<"data*">: d
+                break
+            }
+            default { do rise_error(400,"Operación desconocida.") }
+        }
+        exception
+        {
+            do errordet(@false)
+            res<"success">: @false
+            res<"message">: last_error()
+            do clear_exceptions()
+        }
+    }
+    do responder(res)
+}

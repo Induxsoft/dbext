@@ -1,0 +1,142 @@
+#include "dkli.dkh"
+#!
+module "form.dk"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "uielements.v12.dkl"
+
+    do @context.begin(@crud_context)
+
+    @is_new = (@("$parameters/_entity_id") == "_new")
+    ref defs = ifnull(@("&./definiciones"),list.create())
+    elemento = @("$./elemento")
+
+    print_buttons::
+    {
+        cls = "btn btn-sm border-secondary induxsoft-corners btn-main-action no-print"
+        #$
+        button(class="#<cls>" type="submit" form="frm_formato" id="btn_guardar"){$"Guardar"}
+        button(class="#<cls>" type="button" onclick="formatos.muestra()" title="XML con la estructura de los datos, para diseñar en Códice Xml Reports"){$"Descargar XML de muestra"}
+        #!
+        if not(@is_new)
+        {
+            #$ button(class="#<cls>" type="button" onclick="formatos.ver(this)" title="PDF de la plantilla guardada con los datos de muestra"){$"Ver ejemplo"}
+            #!
+        }
+    }
+    point buttons to print_buttons
+    new nav_config
+    {
+        @"title": ifstr(@is_new,"Nuevo formato de impresión",@("$./nombre"))
+        @"urlexit": "/!/dbext/formatos/"
+        @"buttons*": buttons
+        member @"hidden"
+        {
+            @"send": @true
+            @"copy": @true
+            @"csv": @true
+            @"print": @true
+        }
+    }
+
+    new sel_elemento
+    {
+        @"id": "elemento"
+        @"datatable*": defs
+        @"value_field": "element"
+        @"text_field": "title"
+        @"selected": elemento
+        member "attributes"
+        {
+            @"class": "form-select"
+            @"name": "elemento"
+            @"required": ""
+        }
+    }
+    if not(@is_new) { sel_elemento<"attributes/disabled">: "" }
+
+    archivo = @("$./archivo")
+    id_formato = @("$parameters/_entity_id")
+    #$
+    div(class="container-lg" id="view")
+    {
+        section(id="top_area")
+        {
+            #!
+            do uie.printV12FormBar(nav_config)
+            #$
+        }
+        section(id="work_area" style="overflow-y:auto; overflow-x:hidden;")
+        {
+            div(class="alert alert-danger d-none" role="alert" id="formato_error"){""}
+            #!
+            if list.count(defs) == 0
+            {
+                #$ div(class="alert alert-warning"){$"Ningún paquete instalado tiene documentos que se puedan imprimir con formato."}
+                #!
+            }
+            #$
+            form(class="px-1" id="frm_formato")
+            {
+                input(type="hidden" name="sys_pk" value="#<@('#./sys_pk')>")
+                input(type="hidden" name="sys_recver" value="#<@('#./sys_recver')>")
+                div(class="row g-3 mb-3")
+                {
+                    div(class="col-12 col-md-6")
+                    {
+                        label(class="form-label" "for"="nombre"){$"Nombre"}
+                        input(class="form-control" type="text" id="nombre" name="nombre" value="#<@('$./nombre')>" maxlength="150" required="")
+                    }
+                    div(class="col-12 col-md-6")
+                    {
+                        label(class="form-label" "for"="elemento"){$"Datos que imprime"}
+                        #!
+                        do uie.dbSelect(sel_elemento)
+                        #$
+                    }
+                    div(class="col-12")
+                    {
+                        label(class="form-label" "for"="xslt_archivo"){$"Plantilla (hoja XSLT generada en Códice Xml Reports)"}
+                        input(class="form-control" type="file" id="xslt_archivo" accept=".xslt,.xsl,.xsfo,.xml")
+                        div(class="form-text")
+                        {
+                            #!
+                            if archivo != ""
+                            {
+                                #$ span{"Guardada: #<archivo>. Sube otra solo si cambió. "}
+                                #!
+                            }
+                            #$
+                            span{$"Conserva tu archivo .zxr: es el que se necesita para modificar el diseño."}
+                        }
+                    }
+                }
+                label(class="form-label"){$"Dónde se usa. Si un documento cae en varios, gana la serie; después, el tipo de documento."}
+                "edit-table"(id="tbl_usos" data="#<to.json(ifnull(@('&./usos'),list.create()))>" style="width:100%;" "auto-confirm"="true" "row-height"="1.2rem")
+                {
+                    "edit-thead"
+                    {
+                        "edit-tr"
+                        {
+                            "edit-th"(type="NoEditable" field="usar" textalign="center"){$"Usar"}
+                            "edit-th"(type="NoEditable" field="cdocumento"){$"Documento"}
+                            "edit-th"(type="NoEditable" field="serie"){$"Serie"}
+                            "edit-th"(type="NoEditable" field="actual"){$"Formato actual"}
+                        }
+                    }
+                }
+            }
+        }
+        section(id="bottom_area")
+        {
+            script(src="/$/dbext/js/formatos.js"){""}
+            script(type="text/javascript")
+            {$'
+                document.addEventListener("DOMContentLoaded", () => { formatos.initForma(#<if(@is_new,1,0)>, "#<id_formato>"); });
+            '}
+        }
+    }
+    #!
+    do @context.end()
+}

@@ -10,6 +10,8 @@ module "Controller configs"
 	#include "dbr.security.dkl"
 	#include "dbr.vars.dkl"
 	#include "crudl/crudl.dk"
+	#include "dbr.folios.dkl"
+	#include "dbr.formatos.dkl"
 	#include "./config.dk"
 	#include "_lib/lib.dk"
 
@@ -19,12 +21,22 @@ module "Controller configs"
 	@base_path="dbext"
 	@path_root="" // Establezca una ruta de ser necesario
 
+	// PDF de un formato de impresión: se comparte por enlace, sin sesión (como webshell/print-view)
+	if @@(@http_context,"$request/get/_program") == "formato-pdf"
+	{
+		include "dbext/formatos/vista.dk"
+		return
+	}
+
 	if @@(@http_context,"$session/user/ids") == ""
 	{
 		if file.exists("webshell/lost.dk") { include "webshell/lost.dk" }
 		else { @http_context<"response/headers/location"> : "/" }
 		return
 	}
+
+	// Al guardar un formato se carga en el servicio de PDF
+	if @@(@http_context,"$request/get/_program") == "formatos" && toupper(@@(@http_context,"$request/headers/request_method")) != "GET" { include "dbr.formatos.pdf.dkl" }
 
 	//No modifique a menos que sepa lo que está haciendo
 	do crudl.routes.pattern("/_program/")
@@ -36,6 +48,7 @@ module "Controller configs"
 	do crudl.routes.entity("/assoc-profile/","assocpf")
 	do crudl.routes.entity("/globalvar/","globalvar")
 	do crudl.routes.entity("/blockdocs/","blockdocs")
+	do crudl.routes.entity("/formatos/","formatos")
 	do crudl.routes.entity("/authbox/","authbox")
 	do crudl.routes.entity("/authtpy/","authtpy")
 	do crudl.routes.entity("/comm/","comm")

@@ -1,0 +1,80 @@
+#include "dkli.dkh"
+#!
+/*
+    Formatos de impresión en PDF, parte ligera: qué formato le toca a un documento.
+
+    Un paquete dice qué puede imprimirse con formato en <paquete>/_lib/formatos.json:
+        [{
+            "element":   "ventas.impresion",       elemento de solo lectura con los datos (dkl-ddm)
+            "title":     "Documento de venta",
+            "models":    "a.ddm,b.ddm",            modelos donde está, relativos a la raíz de Devkron
+            "documents": "1,2,3"                   opcional: ids de cdocumentos que admite
+        }]
+    Los formatos (sys_formato) y dónde se usan (sys_formato_regla) se administran en /!/dbext/formatos/.
+    Lo que habla con el servicio de PDF y con el motor de elementos está en dbr.formatos.pdf.dkl.
+    Requiere: functions.dkh, serialize.dkh y dbr.dkh.
+*/
+module "Formatos de impresión:"
+{
+    // Lo que declaran los paquetes instalados en esta base
+    dbr.formatos.definiciones::&db
+    {
+        ref res = list.create()
+        ref packs = dbr.list(db,"SELECT pack FROM sys_packs ORDER BY pack",@null)
+        for i = 0; i < list.count(packs)
+        {
+            f = path.concat(@@(list.obj(packs,i),"$pack"),"_lib/formatos.json")
+            if file.exists(f)
+            {
+                ref defs = from.json(file.rtext(f))
+                for j = 0; j < list.count(defs)
+                {
+                    do list.add(res,list.obj(defs,j))
+                }
+            }
+        }
+        return res
+    }
+
+    dbr.formatos.definicion::&db,elemento
+    {
+        ref defs = dbr.formatos.definiciones(db)
+        for i = 0; i < list.count(defs)
+        {
+            if @@(list.obj(defs,i),"$element") == elemento { return list.obj(defs,i) }
+        }
+        do rise_error(404,"Ningún paquete instalado define los datos de impresión '" + elemento + "'.")
+        return @null
+    }
+
+    // Formato que le toca a un documento, o nulo si no hay regla. Gana la más específica: serie, tipo de documento, todos.
+    dbr.formatos.regla::&db,elemento,documento,block
+    {
+        new p
+        {
+            @"elemento": elemento
+            @"documento": documento
+            @"block": block
+        }
+        ref formato = @null
+        falla = ""
+        codeblock
+        {
+            ref formato = dbr.rec(db,"
+            SELECT f.sys_pk, f.nombre, f.elemento, f.uuid
+            FROM sys_formato_regla AS r
+                INNER JOIN sys_formato AS f ON r.fk_formato = f.sys_pk
+            WHERE r.elemento = @elemento AND r.documento IN (0,@documento) AND r.block IN (0,@block)
+            ORDER BY (r.block = 0), (r.documento = 0)
+            LIMIT 1",p)
+            exception
+            {
+                falla = last_error()
+                do pop_exception()
+            }
+        }
+        // Código ya actualizado sobre una base que aún no: se imprime como siempre
+        if falla != "" && not(contains(falla,"doesn't exist")) { do rise_error(500,falla) }
+        return formato
+    }
+}

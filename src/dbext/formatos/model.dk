@@ -1,0 +1,248 @@
+#include "dkli.dkh"
+#!
+module ":Formatos"
+{
+    #include "text.dkh"
+
+    // Privilegios: los de Control de folios (XB30 a XB33); los formatos se asignan por tipo de documento y serie
+    @table_name = "sys_formato"
+    @keyfield = "sys_pk"
+    @create_fields = "*"
+    @update_fields = "nombre,elemento,archivo,xslt,uuid,sys_recver,sys_timestamp,sys_lastuser"
+    @create_exclude_fields = "reglas"
+    @update_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user,reglas"
+    @use_transaction = @false
+
+    @read_query = "SELECT sys_pk, sys_guid, sys_recver, nombre, elemento, archivo, uuid, LENGTH(xslt) AS bytes FROM sys_formato WHERE sys_pk = @_entity_id"
+
+    catch::&db
+    {
+        do errordet(@false)
+        code = last_error_code()
+        error = last_error()
+        if dbr.in_transaction(db) { do dbr.rollback(db) }
+        do dbr.apps.action.log()
+        if contains(error,"Duplicate entry") { error = "Ya hay un formato con ese nombre." }
+        do rise_error(code,error)
+    }
+
+    titulo::&defs,elemento
+    {
+        for i = 0; i < list.count(defs)
+        {
+            if @@(list.obj(defs,i),"$element") == elemento { return @@(list.obj(defs,i),"$title") }
+        }
+        return elemento
+    }
+
+    // Renglones para elegir dónde se usa: todos los documentos, cada tipo y cada una de sus series
+    usos::&db,elemento,ipk
+    {
+        ref def = dbr.formatos.definicion(db,elemento)
+        docs = replace(@@(def,"$documents")," ","")
+        // La lista sale de un archivo del paquete, no del usuario; aun así, solo números y comas
+        if docs != "" && not(regex.match(docs,"^[0-9]+(,[0-9]+)*$")) { do rise_error(500,"formatos.json: documents debe ser una lista de números.") }
+        ref res = list.create()
+        new todos
+        {
+            @"documento": 0
+            @"block": 0
+            @"cdocumento": "(Todos)"
+            @"serie": "(Todas)"
+        }
+        do list.add(res,todos)
+        if docs != ""
+        {
+            ref filas = dbr.list(db,ftext("
+            SELECT c.id AS documento, 0 AS block, REPLACE(SUBSTRING(c.const,2),'_',' ') AS cdocumento, '(Todas)' AS serie
+            FROM cdocumentos AS c WHERE c.id IN (#<docs>)
+            UNION ALL
+            SELECT c.id, b.sys_pk, REPLACE(SUBSTRING(c.const,2),'_',' '), b.serie
+            FROM blockdocumentos AS b INNER JOIN cdocumentos AS c ON b.documento = c.id
+            WHERE c.id IN (#<docs>) AND b.activo AND NOT IFNULL(b.sys_deleted,0)
+            ORDER BY documento, (block > 0), serie"),@null)
+            for i = 0; i < list.count(filas)
+            {
+                do list.add(res,list.obj(filas,i))
+            }
+        }
+        new p { @"elemento": elemento }
+        ref reglas = dbr.list(db,"SELECT r.documento, r.block, r.fk_formato, f.nombre FROM sys_formato_regla AS r INNER JOIN sys_formato AS f ON r.fk_formato = f.sys_pk WHERE r.elemento = @elemento",p)
+        for i = 0; i < list.count(res)
+        {
+            ref u = list.obj(res,i)
+            u<"usar">: 0
+            u<"actual">: ""
+            for j = 0; j < list.count(reglas)
+            {
+                ref r = list.obj(reglas,j)
+                if @@(r,"#documento") == @@(u,"#documento") && @@(r,"#block") == @@(u,"#block")
+                {
+                    u<"actual">: @@(r,"$nombre")
+                    if @@(r,"#fk_formato") == ipk { u<"usar">: 1 }
+                }
+            }
+        }
+        return res
+    }
+
+    prepareView::&db,&params,&data
+    {
+        ref defs = dbr.formatos.definiciones(db)
+        data<"definiciones*">: defs
+        elemento = @@(data,"$elemento")
+        if elemento == "" && list.count(defs) > 0
+        {
+            elemento = @@(list.obj(defs,0),"$element")
+            data<"elemento">: elemento
+        }
+        if elemento != "" { data<"usos*">: Formatos.usos(db,elemento,@@(data,"#sys_pk")) }
+        return data
+    }
+
+    listar::&db,&params
+    {
+        do dbr.apps.action.grant("XB30")
+        ref defs = dbr.formatos.definiciones(db)
+        ref l = dbr.list(db,ftext("
+        SELECT f.sys_pk, f.nombre, f.elemento, f.archivo, DATE_FORMAT(f.sys_timestamp,'%Y-%m-%d %H:%i') AS cambiado,
+            IFNULL(GROUP_CONCAT(CONCAT(IFNULL(REPLACE(SUBSTRING(c.const,2),'_',' '),'(Todos)'), IFNULL(CONCAT(' ',b.serie),'')) ORDER BY r.documento, r.block SEPARATOR ', '),'') AS usos
+        FROM sys_formato AS f
+            LEFT JOIN sys_formato_regla AS r ON r.fk_formato = f.sys_pk
+            LEFT JOIN cdocumentos AS c ON r.documento = c.id
+            LEFT JOIN blockdocumentos AS b ON r.block = b.sys_pk
+        WHERE IFNULL(@s,'') = '' OR f.nombre LIKE CONCAT('%',@s,'%')
+        GROUP BY f.sys_pk, f.nombre, f.elemento, f.archivo, f.sys_timestamp
+        ORDER BY f.nombre
+        LIMIT #<dbr.vars.max_rows_list(db)>"),params)
+        for i = 0; i < list.count(l)
+        {
+            ref o = list.obj(l,i)
+            o<"titulo">: Formatos.titulo(defs,@@(o,"$elemento"))
+        }
+        return l
+        exception { do Formatos.catch(db) }
+    }
+
+    leer::&db,&params
+    {
+        do dbr.apps.action.grant("XB30")
+        ref data = dbr.rec(db,@read_query,params)
+        if isnull(data) { do rise_error(404,"No existe el formato.") }
+        if isset("@formato_solo") { return data }
+        return Formatos.prepareView(db,params,data)
+        exception { do Formatos.catch(db) }
+    }
+
+    nuevo::&db,&params
+    {
+        do dbr.apps.action.grant("XB31")
+        new data { @"elemento": @@(params,"$elemento") }
+        return Formatos.prepareView(db,params,data)
+        exception { do Formatos.catch(db) }
+    }
+
+    // Reglas marcadas en la pantalla. Si otro formato tenía una, pasa a este.
+    guardarReglas::&db,ipk,elemento,&usos
+    {
+        new p
+        {
+            @"ipk": ipk
+            @"elemento": elemento
+        }
+        do dbr.execute(db,"DELETE FROM sys_formato_regla WHERE fk_formato = @ipk",p)
+        if isnull(usos) { return 1 }
+        for i = 0; i < list.count(usos)
+        {
+            ref u = list.obj(usos,i)
+            if parse.bool(@@(u,"usar"))
+            {
+                p<"documento">: @@(u,"#documento")
+                p<"block">: @@(u,"#block")
+                do dbr.execute(db,"DELETE FROM sys_formato_regla WHERE elemento = @elemento AND documento = @documento AND block = @block",p)
+                do dbr.execute(db,"INSERT INTO sys_formato_regla (sys_guid, sys_dtcreated, sys_timestamp, sys_recver, elemento, documento, block, fk_formato) VALUES (REPLACE(UUID(),'-',''), NOW(), NOW(), 0, @elemento, @documento, @block, @ipk)",p)
+            }
+        }
+        return 1
+    }
+
+    preparar::&db,&data,es_nuevo
+    {
+        ref reg = record.copy(data,"nombre,elemento,archivo,xslt,sys_recver")
+        reg<"nombre">: trim(@@(reg,"$nombre"))
+        if @@(reg,"$nombre") == "" { do rise_error(511,"Falta el nombre del formato.") }
+        do dbr.formatos.definicion(db,@@(reg,"$elemento"))
+        // La hoja viaja como texto UTF-8: la declaración con otra codificación ya no aplica
+        xslt = trim(regex.replace(@@(reg,"$xslt"),"^\\s*<\\?xml[^>]*\\?>",""))
+        if xslt == ""
+        {
+            if es_nuevo { do rise_error(511,"Falta la plantilla: sube la hoja XSLT que genera Códice Xml Reports.") }
+            do field.remove(reg,"xslt")
+            do field.remove(reg,"archivo")
+            return reg
+        }
+        if not(contains(xslt,"http://www.w3.org/1999/XSL/Transform")) { do rise_error(511,"El archivo no es una hoja XSLT. En Códice, usa «Generar» y sube el archivo que produce, no el .zxr.") }
+        // Cada cambio estrena uuid: una copia de la base (p. ej. de pruebas) nunca altera lo que imprime la otra
+        reg<"xslt">: xslt
+        reg<"uuid">: guid_guiones()
+        do dbr.formatos.cargar(db,reg)
+        return reg
+    }
+
+    guid_guiones::
+    {
+        u = tolower(replace(uuid(),"-",""))
+        return substring(u,0,8) + "-" + substring(u,8,4) + "-" + substring(u,12,4) + "-" + substring(u,16,4) + "-" + substring(u,20,12)
+    }
+
+    crear::&db,&params,&data
+    {
+        @formato_solo = @true
+        do dbr.apps.action.pre("XB31")
+        ref reg = Formatos.preparar(db,data,@true)
+        do dbr.begin(db)
+        ref e = entity.create(db,params,reg)
+        do Formatos.guardarReglas(db,@@(e,"#sys_pk"),@@(reg,"$elemento"),@@(data,"&usos"))
+        do dbr.apps.action.pos(e)
+        do dbr.commit(db)
+        do dbr.apps.action.ext(e)
+        return e
+        exception { do Formatos.catch(db) }
+    }
+
+    cambiar::&db,&params,&data
+    {
+        @formato_solo = @true
+        do dbr.apps.action.pre("XB32")
+        ref reg = Formatos.preparar(db,data,@false)
+        // Sin plantilla nueva se conserva la que hay: entity.update vacía las columnas de la lista que no reciben valor
+        if @@(reg,"$uuid") == "" { @update_fields = "nombre,elemento,sys_recver,sys_timestamp,sys_lastuser" }
+        do dbr.begin(db)
+        ref e = entity.update(db,params,reg)
+        do Formatos.guardarReglas(db,@@(params,"#_entity_id"),@@(reg,"$elemento"),@@(data,"&usos"))
+        do dbr.apps.action.pos(e)
+        do dbr.commit(db)
+        do dbr.apps.action.ext(e)
+        return e
+        exception { do Formatos.catch(db) }
+    }
+
+    borrar::&db,&params
+    {
+        do dbr.apps.action.pre("XB33")
+        do dbr.begin(db)
+        do dbr.execute(db,"DELETE FROM sys_formato_regla WHERE fk_formato = @_entity_id",params)
+        do dbr.execute(db,"DELETE FROM sys_formato WHERE sys_pk = @_entity_id",params)
+        do dbr.apps.action.pos(params)
+        do dbr.commit(db)
+        do dbr.apps.action.ext(params)
+        exception { do Formatos.catch(db) }
+    }
+
+    point @list to Formatos.listar
+    point @read to Formatos.leer
+    point @blank to Formatos.nuevo
+    point @create to Formatos.crear
+    point @update to Formatos.cambiar
+    point @delete to Formatos.borrar
+}

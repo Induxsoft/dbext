@@ -1,0 +1,88 @@
+#include "dkli.dkh"
+#!
+module "list.dk"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "uielements.v12.dkl"
+
+    do @context.begin(@crud_context)
+
+    @table_id = "tbl_formatos"
+
+    print_buttons::
+    {
+        cls = "btn btn-sm border-secondary induxsoft-corners btn-main-action no-print"
+        #$
+        a(class="#<cls>" href="./_new/"){$"Agregar"}
+        button(class="#<cls>" type="button" onclick="formatos.abrir()"){$"Editar"}
+        button(class="#<cls>" type="button" onclick="formatos.eliminar()"){$"Eliminar"}
+        button(class="#<cls>" type="button" onclick="formatos.probar(this)" title="Comprueba la dirección y el secret del servicio de PDF"){$"Probar conexión"}
+        #!
+    }
+    point buttons to print_buttons
+    new nav_config
+    {
+        @"title": "Formatos de impresión"
+        @"urlexit": "/!/dbext/blockdocs/"
+        @"buttons*": buttons
+        member @"hidden"
+        {
+            @"send": @true
+            @"copy": @true
+            @"csv": @true
+            @"print": @true
+        }
+    }
+
+    ref filas = ifnull(@("&./"),list.create())
+    new table_definition
+    {
+        @"datatable*": filas
+        member @"columns"
+        {
+            member @"nombre" { @"caption": "Formato" }
+            member @"titulo" { @"caption": "Datos" }
+            member @"usos" { @"caption": "Se usa en" }
+            member @"archivo" { @"caption": "Archivo" }
+            member @"cambiado" { @"caption": "Último cambio" }
+        }
+        @"table_footer": "# formatos"
+    }
+
+    #$
+    div(class="container-lg" id="view")
+    {
+        section(id="top_area")
+        {
+            #!
+            do uie.printV12FormBar(nav_config)
+            #$
+            form(class="mb-1" action="./" method="GET" id="form-filter")
+            {
+                "filter-text"(class="w-100" "text-field"="s" value="#<@('$parameters/s')>" placeholder="Buscar por nombre..." "form"="form-filter" "auto-submit"="true"){""}
+            }
+        }
+        section(id="work_area")
+        {
+            #!
+            if list.count(filas) == 0
+            {
+                #$ p(class="text-muted my-2"){$"Sin formatos, los documentos se imprimen con su diseño de siempre."}
+                #!
+            }
+            do uie.dbeditable(table_definition,@table_id)
+            #$
+        }
+        section(id="bottom_area")
+        {
+            script(src="/$/dbext/js/formatos.js"){""}
+            script(type="text/javascript")
+            {$'
+                document.addEventListener("DOMContentLoaded", () => { formatos.initLista("#<@table_id>"); });
+            '}
+        }
+    }
+    #!
+    do @context.end()
+}

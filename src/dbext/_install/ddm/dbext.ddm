@@ -577,5 +577,29 @@ model "Variables globales"
             field "priv_id_alias"
         }
     }
+    // Formatos de impresión en PDF: plantilla (hoja XSLT) y el uuid con que la guarda el servicio de PDF
+    entity "sys_formato" : "TableModel"
+    {
+        @"nombre" string(150) unique required
+        @"elemento" string(100) required // element de dkl-ddm con los datos (<paquete>/_lib/formatos.json)
+        @"archivo" string(255) // Nombre del archivo que se subió
+        @"xslt" mmemo
+        @"uuid" string(36)
+    }
+    // Dónde se usa cada formato; 0 = todos los tipos de documento o todas las series
+    entity "sys_formato_regla" : "TableModel"
+    {
+        @"elemento" string(100) required
+        @"documento" int required
+        @"block" int required
+        @"fk_formato" ref:"sys_formato" required
+
+        index "sys_formato_regla_uq1" unique
+        {
+            field "elemento"
+            field "documento"
+            field "block"
+        }
+    }
     //#endregion
 }
