@@ -13,18 +13,6 @@
       ]
     },
     {
-      "id": "home", "title": "Inicio", "order": 10,
-      "groups": [
-        {
-          "id": "collab", "title": "Colaboración", "order": 90,
-          "items": [
-            { "action": "XB10", "size": "large", "title": "Autorizaciones" },
-            { "action": "XB140", "size": "large", "title": "Consultas" }
-          ]
-        }
-      ]
-    },
-    {
       "id": "admin", "title": "Administración", "order": 90,
       "groups": [
         {
