@@ -1,0 +1,58 @@
+{
+  "tabs": [
+    {
+      "id": "app", "title": "Aplicación",
+      "groups": [
+        {
+          "id": "settings", "title": "Configuración", "order": 20,
+          "items": [
+            { "action": "XB40", "title": "Variables globales", "icon": "opciones" },
+            { "action": "XB80", "title": "Canales de comunicación", "icon": "mensaje" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home", "title": "Inicio", "order": 10,
+      "groups": [
+        {
+          "id": "collab", "title": "Colaboración", "order": 90,
+          "items": [
+            { "action": "XB10", "size": "large", "title": "Autorizaciones" },
+            { "action": "XB140", "size": "large", "title": "Consultas" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "admin", "title": "Administración", "order": 90,
+      "groups": [
+        {
+          "id": "security", "title": "Seguridad", "order": 10,
+          "items": [
+            { "action": "XB60", "size": "large" },
+            { "action": "XB70", "size": "large", "title": "Grupos" },
+            { "action": "XB50", "size": "large" },
+            { "action": "XB90", "title": "Privilegios", "icon": "llave" },
+            { "action": "XB20", "title": "Autorizaciones", "icon": "validar" }
+          ]
+        },
+        {
+          "id": "setup", "title": "Configuración", "order": 20,
+          "items": [
+            { "action": "XB40", "size": "large", "title": "Variables" },
+            { "action": "XB30", "size": "large", "title": "Folios" },
+            { "action": "XB80", "size": "large", "title": "Canales" }
+          ]
+        },
+        {
+          "id": "catalogs", "title": "Catálogos", "order": 30,
+          "items": [
+            { "action": "XB100", "size": "large" },
+            { "action": "XB110", "size": "large" }
+          ]
+        }
+      ]
+    }
+  ]
+}
