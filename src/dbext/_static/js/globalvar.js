@@ -541,7 +541,6 @@ var globalvar =
             if(newdata)
             {
                 _var.sys_recver=newdata.sys_recver;
-                break;
             }
         }
     },

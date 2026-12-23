@@ -87,8 +87,10 @@ module "model"
             for i = 0; i < list.count(vars)
             {
                 ref var = list.obj(vars, i)
-                ref v= dbr.save(db, "globalvar", var)
-                var<"sys_recver">:@@(v,"#sys_recver")+1
+                do dbr.save(db, "globalvar", var)
+                // global_issues#353: la versión que devuelve dbr.save ya viene incrementada (Devkron 2); sumarle 1
+                // hacía fallar el siguiente guardado de la misma variable sin recargar la página. Se toma la de la base.
+                var<"sys_recver">:dbr.num(db,"SELECT IFNULL(sys_recver,0) FROM globalvar WHERE sys_pk=@sys_pk",var)
             }
         }
 
