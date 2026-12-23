@@ -16,7 +16,7 @@
 "DET08B","Estado","edoprov",""
 "DET08C","Consultas SQL","dba_query",""
 "DET097","Definición de papelera de reciclaje","recycle_bin",""
-"DET0B2","Rest. Integración","",""
+"DET0CC","Integración REST","sys_rest_integration",""
 "DET0BF","Tipo de notificación","snd_notif_type","/!/dbext/snd-notif-type/@_entity_id/"
 "DET0C0","Notificación programada","snd_scheduled_notif",""
 "DET0C4","Tipo de documento comercial","cdocumentos","/!/dbext/cdocumentos/@_entity_id/"

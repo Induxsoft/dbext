@@ -3,6 +3,6 @@
 	"installable": [
 		"dbext"
 	],
-	"version": "1.4.0",
-	"schema_ver": "1.0.16"
+	"version": "1.5.0",
+	"schema_ver": "1.0.17"
 }

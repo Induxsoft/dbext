@@ -36,7 +36,7 @@ XB150,Papelera de reciclaje,Recbin,,/!/dbext/recbin/,0,dbext.recbin,DET097,0,sho
 XB151,Restaurar elemento borrado,Restaurar,,javascript:recbin.restore(),0,dbext.recbin,DET097,1,action
 XB152,Eliminar elemento borrado,Eliminar,,javascript:recbin.delete(),0,dbext.recbin,DET097,1,action
 
-XB160,"Integración, puntos finales",Integración,,"/!/dbext/integration/",0,dbext.rest_integration,DET0B2,0,action
+XB160,"Integración, puntos finales",Integración,,"/!/dbext/integration/",0,dbext.rest_integration,DET0CC,0,action
 
 XB170,Administrar tipos de notificaciones genéricas,Notificaciones,,/!/dbext/snd-notif-type/,0,dbext.snd_notif_type,DET0BF,0,shortcut
 XB171,Crear tipo de notificación genérica,Crear,,/!/dbext/snd-notif-type/_new/,0,dbext.snd_notif_type,DET0BF,0,action
