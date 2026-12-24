@@ -23,13 +23,26 @@ escribe nada en la base.
   `v12.ddm.index.dk`); un paquete sin `_ddm/` se instala igual que antes. El índice copia, no interpreta: `title` y
   `description` son el `title` y la `note` que declara el `report`, el `dashboard` o el `element` (vacíos si no los
   declara).
-- **Requiere** `dkl-ddm` 1.6.1 o superior y sesión de V12. Usa la base y los privilegios del usuario.
+- **Requiere** `dkl-ddm` 1.8.0 o superior (desde dbext 1.8.0; antes 1.6.1) y sesión de V12. Usa la base y los privilegios del usuario.
 
 | Ruta | Qué hace |
 |---|---|
 | `GET /!/dbext/ddm/?q=…&kind=…&pack=…` | Busca en el índice (nombre, título y descripción). No carga DDM. Solo devuelve lo que el usuario puede ver. Desde 1.7.1 no exige todas las palabras: primero lo que tiene todas y después lo que tiene algunas (ver «Cómo busca») |
 | `GET /!/dbext/ddm/<nombre>/` | Describe: carga ese DDM y devuelve, ya resuelto, `title` y `note` del modelo y además: parámetros, grupo y medidas (informe; en uno `from sql`, desde 1.7.1, también sus columnas: ver «Columnas de un informe `from sql`»); periodo, indicadores, gráficas y tablas (tablero); campos, claves y cada operación con si escribe, su acción, `when`, lo que fija, exige y valida, y sus ganchos (elemento) |
-| `POST /!/dbext/ddm/<nombre>/` | Ejecuta. Informe: `{"params": {…}}`. Tablero: `{"params": {…}}` da su plan; con `"run": 1`, todo calculado. Elemento: `{"id": n}` o `{"key": {…}}` para `read`; si no, `list` (`filter`, `order`, `page`, `size`, `fields`; `order` y `fields` también como texto: `"-fecha, folio"`) |
+| `POST /!/dbext/ddm/<nombre>/` | Ejecuta. Informe: `{"params": {…}, "limit": n}` (`limit` desde 1.8, ver «Cuántos renglones»). Tablero: `{"params": {…}}` da su plan; con `"run": 1`, todo calculado. Elemento: `{"id": n}` o `{"key": {…}}` para `read`; si no, `list` (`filter`, `order`, `page`, `size`, `fields`; `order` y `fields` también como texto: `"-fecha, folio"`) |
+
+### Cuántos renglones: `limit` (1.8)
+- Un informe (y cada tabla y gráfica de un tablero con `"run": 1`) trae a lo más `limit` renglones del último nivel: **200** si no se indica, **2000** a lo más (un número mayor se toma como 2000; 0, negativo o no numérico es error con mensaje). Antes, con más de 2000 renglones el servicio respondía «demasiados renglones» y nada más.
+- El corte va en el SQL (`dkl-ddm` 1.8, `cfg.report_limit`), en el orden del informe.
+- **`totals` y `count` son siempre de todo.** La respuesta trae además `truncated` (`true` si faltaron renglones) y `rows_total` (cuántos tiene completo). Para «los principales», un informe con `order` (por ejemplo `-saldo`) da los de mayor importe primero.
+- Los indicadores de un tablero se calculan con todos los renglones de sus informes.
+- Desde DKL: `dbext.ddm.run(db, nombre, {"params": {…}, "limit": n})`. Quien llama al motor directamente (las pantallas) sin `report_limit` recibe lo mismo que antes.
+
+```json
+POST /!/dbext/ddm/cxc.documentos_al_corte/   {"params": {"corte": "2026-12-23"}, "limit": 20}
+{"success": true, "data": {"rows": [ … 20 … ], "totals": {"saldo": …, "saldo_mn": …}, "count": 29561,
+ "truncated": true, "rows_total": 29561, …}}
+```
 
 ### Cómo busca (1.7.1)
 - Cuenta cada palabra de `q` sin acentos ni mayúsculas y sin las palabras vacías («el», «de», «qué», «me», «cuánto»,

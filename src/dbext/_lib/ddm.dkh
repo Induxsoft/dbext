@@ -13,9 +13,13 @@
 		                                      from sql; o columns_error si su consulta falla); periodo,
 		                                      indicadores, gráficas y tablas (dashboard); campos, claves y operaciones
 		                                      (element). title y note salen del modelo, no del índice
-		dbext.ddm.run(db, name, body)         informe: {"params": {…}}; tablero: {"params": {…}} (plan) o con "run": 1
-		                                      (todo calculado); element: {"id": n} o {"key": {…}} (read), si no list
-		                                      ({"filter", "order", "page", "size", "fields"})
+		dbext.ddm.run(db, name, body)         informe: {"params": {…}, "limit": n}; tablero: {"params": {…}} (plan) o
+		                                      con "run": 1 (todo calculado, "limit" en cada tabla y gráfica); element:
+		                                      {"id": n} o {"key": {…}} (read), si no list ({"filter", "order", "page",
+		                                      "size", "fields"})
+	limit (1.8): renglones del último nivel que trae un informe, 200 si no se indica y 2000 a lo más. El corte va en el
+	SQL; totals y count son siempre de todo, y la respuesta trae truncated (true si faltaron renglones) y rows_total
+	(cuántos renglones tiene completo). Los indicadores de un tablero se calculan con todos los renglones.
 	Los errores son rise_error(código HTTP, mensaje en español).
 
 	Seguridad: buscar devuelve solo lo que el usuario puede ver (sin acción, o con el privilegio de su acción). Solo se
@@ -24,7 +28,7 @@
 
 	Carga el motor de elementos completo: inclúyase solo en las rutas /ddm/, con la sentencia include y en el cuerpo del
 	punto de entrada (dentro de una función, sus funciones no quedan registradas). Requiere functions.dkh, serialize.dkh,
-	dbr.dkh, dbr.apps.dkl, dbr.security.dkl, dbr.events.dkl, dbr.vars.dkl, dbr.folios.dkl y dkl-ddm 1.6.1 o superior.
+	dbr.dkh, dbr.apps.dkl, dbr.security.dkl, dbr.events.dkl, dbr.vars.dkl, dbr.folios.dkl y dkl-ddm 1.8.0 o superior.
 */
 module "Servicio de DDM:"
 {
@@ -33,6 +37,7 @@ module "Servicio de DDM:"
 
 	@DBEXT_DDM_CACHE = "data/dbext/ddm"
 	@DBEXT_DDM_MAX_ROWS = 2000
+	@DBEXT_DDM_LIMIT = 200
 	@DBEXT_DDM_SEARCH_LIMIT = 100
 
 	// Renglón del índice; @null si no existe
@@ -561,6 +566,17 @@ module "Servicio de DDM:"
 	}
 
 	// Ejecuta un informe, un tablero o la consulta (list o read) de un element. Solo lo que declara action.
+	// 1.8: solo dígitos (limit como texto)
+	dbext.ddm.__digits::s
+	{
+		if s == "" { return @false }
+		for i = 0; i < length(s)
+		{
+			if findstr("0123456789", substring(s, i, 1)) < 0 { return @false }
+		}
+		return @true
+	}
+
 	dbext.ddm.run::&db, name, &body
 	{
 		ref r = dbext.ddm.__visible(db, name)
@@ -571,6 +587,27 @@ module "Servicio de DDM:"
 		if isnull(ps) { ref ps = record.create() }
 		ref cfg = dbext.ddm.__config(db, r)
 		k = @@(r, "$kind")
+		// 1.8: renglones que trae un informe (también los de un tablero): el corte va en el SQL, con los totales de todo
+		if k == "report" || k == "dashboard"
+		{
+			lim = @DBEXT_DDM_LIMIT
+			if field.exist(body, "limit")
+			{
+				if field.typeof(body, "limit") == 2 { lim = trun(@@(body, "#limit")) }
+				else
+				{
+					ls = trim(field.dstr(body, "limit", ""))
+					if ls != ""
+					{
+						if not(dbext.ddm.__digits(ls)) { do rise_error(400, "limit debe ser un número de 1 a " + str(@DBEXT_DDM_MAX_ROWS) + ".") }
+						lim = trun(val(ls))
+					}
+				}
+			}
+			if lim < 1 { do rise_error(400, "limit debe ser un número de 1 a " + str(@DBEXT_DDM_MAX_ROWS) + ".") }
+			if lim > @DBEXT_DDM_MAX_ROWS { lim = @DBEXT_DDM_MAX_ROWS }
+			cfg<"report_limit">: lim
+		}
 		ref res = @null
 		if k == "report" { ref res = elem.report(cfg, n, ps) }
 		if k == "dashboard"

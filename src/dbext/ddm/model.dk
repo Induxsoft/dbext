@@ -4,7 +4,9 @@
 	Servicio de consulta de los DDM de los paquetes (índice sys_ddm_index), para un agente o una página:
 		GET  /!/dbext/ddm/?q=…&kind=…&pack=…   busca (no carga DDM)
 		GET  /!/dbext/ddm/<nombre>/             describe
-		POST /!/dbext/ddm/<nombre>/             ejecuta: {"params": {…}}, en un tablero "run": 1, en un element id o key
+		POST /!/dbext/ddm/<nombre>/             ejecuta: {"params": {…}, "limit": n}, en un tablero "run": 1, en un
+		                                        element id o key. limit (1.8): renglones de cada informe, 200 si no se
+		                                        indica y 2000 a lo más; totals y count de todo, truncated y rows_total
 	Respuesta, siempre HTTP 200: {success: true, data} o {success: false, message}. Requiere sesión de V12. Las funciones
 	están en _lib/ddm.dkh (dbext.ddm.search, describe y run).
 */
@@ -52,6 +54,7 @@ module "Servicio de DDM (JSON) :Ddm"
         js = replace(replace(js,'"success":1','"success":true'),'"success":0','"success":false')
         js = replace(replace(js,'"executable":1','"executable":true'),'"executable":0','"executable":false')
         js = replace(replace(js,'"readonly":1','"readonly":true'),'"readonly":0','"readonly":false')
+        js = replace(replace(js,'"truncated":1','"truncated":true'),'"truncated":0','"truncated":false')
         @http_context<"response/headers/status">: 200
         @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
         @http_context<"response/output">: "text"

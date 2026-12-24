@@ -28,3 +28,18 @@ de laboratorio). Sale con 0 si pasan todas.
 | Describir informe `of element`, tablero, `element` | sin `columns`; igual que en 1.7.0 |
 | Ejecutar informe, tablero (plan y `run`), `list` con `order`/`fields` de texto | `success` true |
 | `element` sin acción; operación que escribe | no se ejecuta; «afecta datos» |
+
+### `limit` (1.8)
+
+`lab/svc.py` de la tarea `20261224-0430-ddm-muchos-renglones` (en `dkl-ddm_qa/hallazgos/2026-12-24-dkl-ddm-1.8.0/`) lo prueba por HTTP contra un V12 de laboratorio con los `_ddm/` de los paquetes indexados.
+
+| Caso | Espera |
+|---|---|
+| `cxc.documentos_al_corte`, `ventas.utilidad_partidas` (`from sql` plano), `ventas.netas_por_cliente`, `ventas.por_facturar`, `ventas.netas_por_mes`, `inventario.valor_actual` con `limit` 2000 | `truncated` false, `rows_total` = renglones |
+| Los mismos sin `limit` | 200 renglones a lo más, `rows_total` de todo |
+| `limit` 1, 3 y `"5"` (texto) | los primeros `limit` renglones de la respuesta completa; `totals` y `count` iguales; `truncated` true si faltan |
+| `limit` 0, -1, `"x"` | `success` false, «limit debe ser un número de 1 a 2000.» |
+| `limit` 2001 | se toma como 2000 |
+| Tablero `ventas.utilidad` con `run` y `limit` 2 | tablas de 2 renglones con `truncated`; indicadores y totales iguales que con 2000 |
+| Tablero (plan) | sin cambios |
+
