@@ -3,7 +3,7 @@
 	"installable": [
 		"dbext"
 	],
-	"version": "1.8.3",
+	"version": "1.8.4",
 	"schema_ver": "1.0.19",
 	"requires": [
 		{

@@ -83,4 +83,5 @@ python3 -I pruebas/ddm/agente.py --host v12ri1.localhost --raiz /srv/v12lab/dkri
 | Nombre de producto que existe, que no aparece, informe que no existe y una buena, en una sola petición | cuatro bloques: el primero con el aviso del código; el segundo «No encontré… no prueba que no exista» sin datos; el tercero con los parecidos; el cuarto con sus totales |
 | 6 consultas | solo 5, con aviso |
 | Privilegio quitado entre el mapa y la consulta (manual, 2026-12-24: grupo del usuario dado de baja un momento) | el mapa ya no lo nombra y consultar lo niega; al devolverlo, vuelven |
+| Cliente por nombre (con `cxc.clientes_buscar`, cxc 1.7.0): que no aparece; con varias coincidencias | «No encontré ningún cliente…»; «Hay N clientes que coinciden…» con código\|nombre (1.8.4) |
 | `servicio.py` | lo mismo que con 1.8.2 (el servicio JSON no cambia) |

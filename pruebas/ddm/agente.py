@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pruebas de los servicios de DDM en texto para agentes (dbext 1.8.3): /!/dbext/ddm/map/ y /!/dbext/ddm/query/.
+"""Pruebas de los servicios de DDM en texto para agentes (dbext 1.8.3 y 1.8.4): /!/dbext/ddm/map/ y /!/dbext/ddm/query/.
 
 Uso: python3 -I agente.py [opciones]
   --host v12ri1.localhost     sitio de V12 (por nginx -> FastCGI)
@@ -93,8 +93,8 @@ ok("indicadores: k1 Venta neta" in m1 and "Margen (%)" in m1, "el tablero trae s
 ok("Parámetros que se repiten:" in m1 and "\n- periodo: periodo {from,to}" in m1, "los parámetros comunes se explican una vez")
 lin = [l for l in m1.splitlines() if l.startswith("ventas.netas_por_producto |")]
 ok(len(lin) == 1 and "params: periodo, linea" in lin[0] and "columnas:" in lin[0], "línea de un informe: params comunes solo por nombre y columnas")
-lin = [l for l in m1.splitlines() if l.startswith("ventas.productos_buscar |")]
-ok(len(lin) == 1 and "texto (texto:" in lin[0], "un parámetro que no se repite trae su tipo y título")
+lin = [l for l in m1.splitlines() if l.startswith("ventas.comparativo |")]
+ok(len(lin) == 1 and "anterior (periodo {from,to}: " in lin[0], "un parámetro que no se repite trae su tipo y título")
 ok(not any(n.startswith(("ventas.impresion", "logistica.unidad ")) for n in nombres), "sin elementos ni informes sin acción")
 ok("cxc.documentos_al_corte sumados" in m1, "la nota se corta en «. », no en el punto de un nombre")
 ok(adm not in m1, "el mapa no trae la sesión")
@@ -168,6 +168,12 @@ ok("aviso|producto «cemento» = " in b[1] and "[totales 1]" in b[1], "nombre de
 ok("No encontré ningún producto con «zzqqxx»" in b[2] and "no prueba que no exista" in b[2] and "[resultado" not in b[2], "nombre que no aparece: lo dice, sin datos")
 ok("Error en la consulta 3: No existe 'ventas.no_existe'" in b[3], "informe que no existe: error solo en su consulta")
 ok("[totales 4]" in b[4], "un error no afecta a las demás consultas")
+t = consulta(adm, {"queries": [{"name": "cxc.saldos_por_cliente", "params": {"cliente": "zzqqxx"}}, {"name": "cxc.saldos_por_cliente", "params": {"cliente": "ficticio"}}]})
+if "cxc.clientes_buscar" in t or "clientes que coinciden" in t:
+    ok("No encontré ningún cliente con «zzqqxx» (buscado con cxc.clientes_buscar)" in t, "cliente por nombre con cxc.clientes_buscar (cxc 1.7.0): no aparece")
+    ok("aviso|Hay " in t and " clientes que coinciden con «ficticio»" in t, "cliente con varias coincidencias: las enumera para preguntar cuál")
+else:
+    print("  (sin cxc.clientes_buscar en el índice: se omiten los casos de cliente por nombre)")
 t = consulta(adm, {"queries": [{"name": "cxc.saldos_por_cliente", "params": {"corte": "2026-12-24"}, "limit": 1}] * 6})
 ok(t.startswith("aviso|llegaron 6 consultas; solo se hacen las primeras 5") and "[consulta 5]" in t and "[consulta 6]" not in t, "más de 5: solo 5 y lo avisa")
 t = consulta(adm, {"name": "cxc.saldos_por_cliente", "params": {"corte": "2026-12-24"}, "limit": 1}, "arriba")

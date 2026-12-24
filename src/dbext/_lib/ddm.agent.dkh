@@ -554,7 +554,12 @@ module "Servicio de DDM para agentes:"
 				return 1
 			}
 		}
-		m = "Hay " + str(n) + " de " + pn + " que coinciden con «" + valor + "»"
+		// El plural, del nombre del buscador: cxc.clientes_buscar → clientes
+		pl = pn
+		po = findstr(fn, ".")
+		if po > 0 { pl = substring(fn, po + 1, length(fn) - po - 1) }
+		pl = replace(pl, "_buscar", "")
+		m = "Hay " + str(n) + " " + pl + " que coinciden con «" + valor + "»"
 		if n >= 20 { m = m + " (o más)" }
 		m = m + "; pregunte al usuario cuál, o consulte con el código:"
 		for i = 0; i < n
