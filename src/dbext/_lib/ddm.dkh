@@ -296,6 +296,9 @@ module "Servicio de DDM:"
 				x<"type">: @@(a, "$type")
 				x<"title">: @@(a, "$title")
 				if @@(a, "$default") != "" { x<"default">: @@(a, "$default") }
+				// 1.9: el buscador que convierte un nombre en el código (lookup) y de qué columna sale (column)
+				if field.dstr(a, "lookup", "") != "" { x<"lookup">: @@(a, "$lookup") }
+				if field.dstr(a, "column", "") != "" { x<"column">: @@(a, "$column") }
 				do list.add(ps, x)
 			}
 		}
@@ -644,6 +647,94 @@ module "Servicio de DDM:"
 		}
 		do rise_error(400, m)
 		return 0
+	}
+
+	// 1.9: puntero cfg.lookup del motor (dkl-ddm 1.9): encuentra el buscador en sys_ddm_index (puede estar en otro
+	// paquete), revisa su privilegio y lo corre con el texto en su primer parámetro. 0 = no está o no tiene el privilegio
+	// (el motor deja el texto tal cual, como código)
+	dbext.ddm.__lookup_fetch::&ctx
+	{
+		ref db = @dbext_ddm_lk_db
+		fn = @@(ctx, "$report")
+		ref r = dbext.ddm.__row(db, fn)
+		if isnull(r) { return 0 }
+		if @@(r, "$kind") != "report" || @@(r, "$action") == "" { return 0 }
+		if not(dbext.ddm.__allowed(db, @@(r, "$action"))) { return 0 }
+		ref fcfg = dbext.ddm.__config(db, r)
+		ref V = elem.views(fcfg)
+		if not(field.exist(@@(V, "&reports"), @@(r, "$name"))) { return 0 }
+		ref fpl = @@(V, "&reports/" + @@(r, "$name") + "/params")
+		if list.count(fpl) == 0 { return 0 }
+		new b {}
+		b<"params*">: record.create()
+		b<"params/" + @@(list.obj(fpl, 0), "$name")>: @@(ctx, "$text")
+		b<"limit">: trun(field.dnum(ctx, "limit", 20))
+		ref data = dbext.ddm.run(db, @@(r, "$name"), b)
+		ctx<"result*">: data
+		return 1
+	}
+
+	// 1.9: resuelve los nombres de los parámetros con lookup de un informe (elem.lookup con el puntero de arriba).
+	// Devuelve {status, params, lookups}: status resolved (params con los códigos), options o none
+	dbext.ddm.lookup::&db, name, &ps
+	{
+		ref r = dbext.ddm.__visible(db, name)
+		if isnull(ps) { ref ps = record.create() }
+		if @@(r, "$kind") == "element"
+		{
+			new ne {}
+			ne<"status">: "resolved"
+			ne<"params*">: ps
+			ne<"lookups*">: list.create()
+			return ne
+		}
+		ref cfg = dbext.ddm.__config(db, r)
+		cfg<"lookup">: "dbext.ddm.__lookup_fetch"
+		ref @dbext_ddm_lk_db = db
+		ref res = elem.lookup(cfg, @@(r, "$name"), ps)
+		if @@(res, "#ok") != 1 { do dbext.ddm.__fail(res, name) }
+		return res
+	}
+
+	// 1.9: un texto con un buscador dado (respaldo por convención para los parámetros sin lookup), mismas reglas
+	dbext.ddm.lookup_one::&db, name, finder, text
+	{
+		ref r = dbext.ddm.__visible(db, name)
+		ref cfg = dbext.ddm.__config(db, r)
+		cfg<"lookup">: "dbext.ddm.__lookup_fetch"
+		ref @dbext_ddm_lk_db = db
+		ref res = elem.lookup_one(cfg, finder, "", text)
+		if @@(res, "#ok") != 1 { do dbext.ddm.__fail(res, name) }
+		ref lk = @@(res, "&lookup")
+		return lk
+	}
+
+	// 1.9: el mensaje de las opciones o de lo que no se encontró: «Hay 3 productos que coinciden con «pizza»…»
+	dbext.ddm.lookup_message::&lks
+	{
+		m = ""
+		for i = 0; i < list.count(lks)
+		{
+			ref x = list.obj(lks, i)
+			s = @@(x, "$status")
+			if s == "options" || s == "none"
+			{
+				// el plural, del nombre del buscador: cxc.clientes_buscar → clientes
+				fn = @@(x, "$report")
+				pl = fn
+				po = findstr(fn, ".")
+				if po > 0 { pl = substring(fn, po + 1, length(fn) - po - 1) }
+				pl = replace(pl, "_buscar", "")
+				if m != "" { m = m + " " }
+				if s == "options"
+				{
+					n = list.count(@@(x, "&rows"))
+					m = m + "Hay " + str(n) + ifstr(@@(x, "#more"), " o más", "") + " " + pl + " que coinciden con «" + @@(x, "$text") + "» (" + @@(x, "$param") + "): elija uno y mande su " + @@(x, "$column") + "."
+				}
+				if s == "none" { m = m + "No encontré ningún " + @@(x, "$param") + " con «" + @@(x, "$text") + "» (buscado con " + fn + "). Que no aparezca no prueba que no exista: pruebe con otra palabra o con el código." }
+			}
+		}
+		return m
 	}
 
 	dbext.ddm.run::&db, name, &body

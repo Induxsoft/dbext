@@ -179,11 +179,17 @@ module "Servicio de DDM para agentes:"
 				ref p = list.obj(pl, i)
 				pn = @@(p, "$name")
 				if ps != "" { ps = ps + ", " }
-				if field.exist(comunes, pn) { ps = ps + pn }
+				lkn = field.dstr(p, "lookup", "") != ""
+				if field.exist(comunes, pn)
+				{
+					ps = ps + pn
+					if lkn && field.num(comunes, pn) != 2 { ps = ps + " (o nombre)" }
+				}
 				else
 				{
 					ps = ps + pn + " (" + dbext.ddm.ag.kind(@@(p, "$kind"), @@(p, "$type")) + ": " + @@(p, "$title")
 					if @@(p, "$default") != "" { ps = ps + "; por omisión " + @@(p, "$default") }
+					if lkn { ps = ps + "; o nombre" }
 					ps = ps + ")"
 				}
 			}
@@ -291,6 +297,7 @@ module "Servicio de DDM para agentes:"
 		ref cuenta = record.create()
 		ref ejemplo = record.create()
 		ref titdif = record.create()
+		ref sinlk = record.create()
 		fallas = ""
 		for i = 0; i < table.rows(t)
 		{
@@ -320,6 +327,7 @@ module "Servicio de DDM para agentes:"
 							ref p = list.obj(pl, j)
 							ck = @@(p, "$name") + "|" + @@(p, "$kind")
 							cuenta<ck>: field.dnum(cuenta, ck, 0) + 1
+							if field.dstr(p, "lookup", "") == "" { sinlk<ck>: 1 }
 							if not(field.exist(ejemplo, ck)) { ejemplo<ck + "*">: p }
 							else
 							{
@@ -347,6 +355,7 @@ module "Servicio de DDM para agentes:"
 				if not(field.exist(comunes, pn))
 				{
 					comunes<pn>: 1
+					if not(field.exist(sinlk, k)) { comunes<pn>: 2 }
 					tit = @@(p, "$title")
 					if field.exist(titdif, k)
 					{
@@ -355,12 +364,13 @@ module "Servicio de DDM para agentes:"
 					}
 					txc = txc + "- " + pn + ": " + dbext.ddm.ag.kind(@@(p, "$kind"), @@(p, "$type")) + " (" + tit + ")"
 					if @@(p, "$default") != "" { txc = txc + "; por omisión " + @@(p, "$default") }
+					if field.num(comunes, pn) == 2 { txc = txc + "; o nombre" }
 					txc = txc + "\r\n"
 				}
 			}
 		}
 		out = "Informes y tableros de V12 que tu usuario puede consultar (" + str(list.count(ds)) + "). Formato: nombre | título | cuándo usarlo | params | columnas o indicadores.\r\n"
-		out = out + "Fechas en aaaa-mm-dd; un periodo es {\"from\": \"aaaa-mm-dd\", \"to\": \"aaaa-mm-dd\"}. Un parámetro de código (producto, cliente, proveedor…) acepta también el nombre: el servicio lo busca.\r\n"
+		out = out + "Fechas en aaaa-mm-dd; un periodo es {\"from\": \"aaaa-mm-dd\", \"to\": \"aaaa-mm-dd\"}. Los parámetros marcados «o nombre» aceptan también el nombre (o parte de él): el servicio lo busca y, si hay varios, devuelve [opciones] para que el usuario elija.\r\n"
 		if txc != "" { out = out + "Parámetros que se repiten:\r\n" + txc }
 		pack = ""
 		for i = 0; i < list.count(ds)
@@ -466,117 +476,36 @@ module "Servicio de DDM para agentes:"
 		return dbr.str(db, "SELECT `name` FROM sys_ddm_index WHERE kind = 'report' AND (`name` LIKE @a OR `name` LIKE @b) ORDER BY `name` LIMIT 1", p)
 	}
 
-	// Resuelve un nombre a código con el buscador; devuelve "" si lo resolvió (ps cambia) o el texto del error
-	dbext.ddm.ag.lookup::&db, pn, &ps, &avisos, &salida
+	// 1.9: el bloque de opciones de un parámetro (la primera columna es el valor que se manda)
+	dbext.ddm.ag.options::&lk, name
 	{
-		valor = trim(field.dstr(ps, pn, ""))
-		if valor == ""
+		@dbext_ag_nop = @dbext_ag_nop + 1
+		out = "[opciones " + str(@dbext_ag_nop) + "]\r\n"
+		out = out + "informe|" + name + "\r\n"
+		out = out + "parametro|" + @@(lk, "$param") + "\r\n"
+		out = out + "buscado|" + replace(@@(lk, "$text"), "|", "/") + "\r\n"
+		ref cl = @@(lk, "&columns")
+		ref rl = @@(lk, "&rows")
+		h = ""
+		for j = 0; j < list.count(cl)
 		{
-			salida<"text">: ""
-			return 1
+			if j > 0 { h = h + "|" }
+			h = h + list.str(cl, j)
 		}
-		fn = dbext.ddm.ag.finder(db, pn)
-		if fn == ""
+		out = out + h + "\r\n"
+		for j = 0; j < list.count(rl)
 		{
-			salida<"text">: ""
-			return 1
-		}
-		// Sin el privilegio del buscador, el valor va tal cual (como código)
-		ref fr = dbext.ddm.__row(db, fn)
-		if isnull(fr)
-		{
-			salida<"text">: ""
-			return 1
-		}
-		if not(dbext.ddm.__allowed(db, @@(fr, "$action")))
-		{
-			salida<"text">: ""
-			return 1
-		}
-		ref fd = dbext.ddm.ag.desc(db, fn)
-		ref fpl = @@(fd, "&params")
-		if isnull(fpl)
-		{
-			salida<"text">: ""
-			return 1
-		}
-		if list.count(fpl) == 0
-		{
-			salida<"text">: ""
-			return 1
-		}
-		new fb {}
-		fb<"params*">: record.create()
-		fb<"params/" + @@(list.obj(fpl, 0), "$name")>: valor
-		fb<"limit">: 20
-		ref res = dbext.ddm.run(db, fn, fb)
-		ref rows = @@(res, "&rows")
-		n = 0
-		if not(isnull(rows)) { n = list.count(rows) }
-		ref cl = @@(res, "&columns")
-		c0 = "codigo"
-		c1 = ""
-		if not(isnull(cl))
-		{
-			if list.count(cl) > 0 { c0 = @@(list.obj(cl, 0), "$name") }
-			if list.count(cl) > 1 { c1 = @@(list.obj(cl, 1), "$name") }
-		}
-		if n == 0
-		{
-			salida<"text">: "No encontré ningún " + pn + " con «" + valor + "» (buscado con " + fn + "). Que no aparezca no prueba que no exista: pregunte al usuario por otra palabra o el código."
-			return 1
-		}
-		for i = 0; i < n
-		{
-			if tolower(dbext.ddm.ag.cell(list.obj(rows, i), c0)) == tolower(valor)
+			ref x = list.obj(rl, j)
+			l = ""
+			for z = 0; z < list.count(cl)
 			{
-				salida<"text">: ""
-				return 1
+				if z > 0 { l = l + "|" }
+				l = l + dbext.ddm.ag.cell(x, list.str(cl, z))
 			}
+			out = out + l + "\r\n"
 		}
-		if n == 1
-		{
-			ref x = list.obj(rows, 0)
-			ps<pn>: dbext.ddm.ag.cell(x, c0)
-			do list.addstr(avisos, pn + " «" + valor + "» = " + dbext.ddm.ag.cell(x, c0) + " " + dbext.ddm.ag.cell(x, c1) + " (de " + fn + ")")
-			salida<"text">: ""
-			return 1
-		}
-		// Varias: si una se llama exactamente así, esa; si no, se pregunta cuál
-		for i = 0; i < n
-		{
-			ref x = list.obj(rows, i)
-			if tolower(trim(dbext.ddm.ag.cell(x, c1))) == tolower(valor)
-			{
-				ps<pn>: dbext.ddm.ag.cell(x, c0)
-				do list.addstr(avisos, pn + " «" + valor + "» = " + dbext.ddm.ag.cell(x, c0) + " " + dbext.ddm.ag.cell(x, c1) + " (de " + fn + ")")
-				salida<"text">: ""
-				return 1
-			}
-		}
-		// El plural, del nombre del buscador: cxc.clientes_buscar → clientes
-		pl = pn
-		po = findstr(fn, ".")
-		if po > 0 { pl = substring(fn, po + 1, length(fn) - po - 1) }
-		pl = replace(pl, "_buscar", "")
-		m = "Hay " + str(n) + " " + pl + " que coinciden con «" + valor + "»"
-		if n >= 20 { m = m + " (o más)" }
-		m = m + "; pregunte al usuario cuál, o consulte con el código:"
-		for i = 0; i < n
-		{
-			ref x = list.obj(rows, i)
-			m = m + "\r\n" + dbext.ddm.ag.cell(x, c0) + "|" + dbext.ddm.ag.cell(x, c1)
-		}
-		salida<"text">: m
-		return 1
-		exception
-		{
-			m = last_error()
-			do pop_exception()
-			do rise_error(400, m)
-			salida<"text">: ""
-			return 1
-		}
+		out = out + "hay_mas|" + ifstr(@@(lk, "#more"), "si", "no") + "\r\n"
+		return out
 	}
 
 	// describir con la caché del mapa
@@ -1041,22 +970,50 @@ module "Servicio de DDM para agentes:"
 			pn = @@(p, "$name")
 			if @@(p, "$kind") == "range" && field.exist(ps, pn) { do dbext.ddm.ag.range(ps, pn) }
 		}
-		// Nombres por códigos
+		// Nombres por códigos (1.9): los parámetros con lookup los resuelve el motor (elem.lookup); los que no lo traen y
+		// piden un código (título con «código») se buscan, como respaldo, con el buscador del índice por convención
+		ref lr = dbext.ddm.lookup(db, name, ps)
+		ref lks = @@(lr, "&lookups")
+		ref ps = @@(lr, "&params")
 		for z = 0; z < list.count(pl)
 		{
 			ref p = list.obj(pl, z)
 			pn = @@(p, "$name")
-			if field.exist(ps, pn) && findstr(tolower(@@(p, "$title")), "código") >= 0
+			if field.dstr(p, "lookup", "") == "" && field.typeof(ps, pn) == 1 && findstr(tolower(@@(p, "$title")), "código") >= 0
 			{
-				new lsal { @"text": "" }
-				do dbext.ddm.ag.lookup(db, pn, ps, avisos, lsal)
-				m = @@(lsal, "$text")
-				if m != ""
+				valor = trim(@@(ps, "$" + pn))
+				fn = ""
+				if valor != "" { fn = dbext.ddm.ag.finder(db, pn) }
+				if fn != ""
 				{
-					out = "[consulta " + str(i) + "]\r\ninforme|" + name + "\r\naviso|" + m + "\r\n"
-					return out
+					ref lk = dbext.ddm.lookup_one(db, name, fn, valor)
+					lk<"param">: pn
+					if @@(lk, "$status") == "resolved" || @@(lk, "$status") == "as_is" { ps<pn>: @@(lk, "$value") }
+					do list.add(lks, lk)
 				}
 			}
+		}
+		bl = ""
+		for z = 0; z < list.count(lks)
+		{
+			ref lk = list.obj(lks, z)
+			s = @@(lk, "$status")
+			if s == "resolved"
+			{
+				if tolower(@@(lk, "$value")) != tolower(@@(lk, "$text")) { do list.addstr(avisos, @@(lk, "$param") + " «" + @@(lk, "$text") + "» = " + @@(lk, "$value") + " " + field.dstr(lk, "name", "") + " (de " + @@(lk, "$report") + ")") }
+			}
+			if s == "options" || s == "none"
+			{
+				ref l1 = list.create()
+				do list.add(l1, lk)
+				if s == "options" { bl = bl + dbext.ddm.ag.options(lk, name) }
+				bl = bl + "aviso|" + dbext.ddm.lookup_message(l1) + ifstr(s == "options", " Pregunte al usuario cuál y consulte con ese valor.", "") + "\r\n"
+			}
+		}
+		if bl != ""
+		{
+			out = "[consulta " + str(i) + "]\r\ninforme|" + name + "\r\n" + bl
+			return out
 		}
 		// Con do (no con una asignación) un error de la consulta llega a exception con su mensaje
 		new salida { @"text": "" }
@@ -1105,6 +1062,7 @@ module "Servicio de DDM para agentes:"
 			if field.exist(src, "name") { do list.add(qs, src) }
 		}
 		n = list.count(qs)
+		@dbext_ag_nop = 0
 		if n == 0 { return "Error: no llegó ninguna consulta. Mande {\"queries\": [{\"name\": \"paquete.informe\", \"params\": {…}}]} con nombres del mapa." }
 		out = ""
 		if n > @DBEXT_DDM_AG_MAX_QUERIES { out = "aviso|llegaron " + str(n) + " consultas; solo se hacen las primeras " + str(@DBEXT_DDM_AG_MAX_QUERIES) + "\r\n" }

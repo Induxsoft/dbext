@@ -23,7 +23,7 @@ escribe nada en la base.
   `v12.ddm.index.dk`); un paquete sin `_ddm/` se instala igual que antes. El índice copia, no interpreta: `title` y
   `description` son el `title` y la `note` que declara el `report`, el `dashboard` o el `element` (vacíos si no los
   declara).
-- **Requiere** `dkl-ddm` 1.8.1 o superior (desde dbext 1.8.1; 1.8.0 pedía 1.8.0 y antes 1.6.1) y sesión de V12. Usa la base y los privilegios del usuario.
+- **Requiere** `dkl-ddm` 1.9.0 o superior (desde dbext 1.9.0; 1.8.1 a 1.8.4 pedían 1.8.1, 1.8.0 pedía 1.8.0 y antes 1.6.1) y sesión de V12. Usa la base y los privilegios del usuario.
 
 | Ruta | Qué hace |
 |---|---|
@@ -114,11 +114,13 @@ revisa el privilegio de cada consulta (`dbext.ddm.run`).
   otras mayúsculas; uno contiene al otro, como `fecha_corte` y `corte` o `periodo` y `period`; o la forma del valor:
   un periodo o una fecha cuando el informe tiene uno solo de esa clase) y se avisa (`aviso|Se tomó …`). Si no, el error
   dice cuáles recibe.
-- **Nombres por códigos:** un parámetro cuyo título dice «código» se resuelve con el buscador del índice
-  `<paquete>.<parámetro>s_buscar` o `…es_buscar` (`ventas.productos_buscar` para `producto`; `clientes_buscar` y
-  `proveedores_buscar` cuando existan), si el usuario tiene su privilegio. Coincidencia exacta de código o una sola:
-  se usa y se avisa. Ninguna: «No encontré ningún producto con «…»… no prueba que no exista», sin datos. Varias: las
-  enumera (código|nombre) para preguntar cuál. Sin buscador o sin su privilegio, el valor va tal cual.
+- **Nombres por códigos (1.9.0):** los parámetros que declaran `lookup` (dkl-ddm 1.9, ver «De un nombre al código»)
+  los resuelve el motor con su buscador. Coincidencia exacta de código, una sola, o una y solo una con el nombre exacto:
+  se usa y se avisa. Ninguna: «No encontré ningún producto con «…»… no prueba que no exista», sin datos. Varias
+  (incluidas dos con el mismo nombre exacto): un bloque **`[opciones N]`** por parámetro, nunca en `[resultado]`, y
+  ningún dato de esa consulta. Sin buscador o sin su privilegio, el valor va tal cual. Respaldo para paquetes viejos:
+  un parámetro **sin** `lookup` cuyo título dice «código» se busca con el buscador del índice por convención
+  (`<paquete>.<parámetro>s_buscar` o `…es_buscar`), con las mismas reglas (`elem.lookup_one`).
 - **Errores:** cada consulta falla sola (`Error en la consulta N: …`) y dice cómo corregirla; un nombre que no existe
   trae los más parecidos.
 
@@ -145,7 +147,50 @@ k4|Margen|39.36 %
 aviso|Se tomó 'periodo' como 'period' (ventas.utilidad recibe period).
 ```
 
-Pruebas: `pruebas/ddm/servicio.py` y `pruebas/ddm/agente.py` (ver `test.md`).
+Opciones (1.9.0): una por renglón; **la primera columna es el valor que se manda** en el parámetro. Hasta 20, con
+las columnas del buscador que ayudan a distinguir (unidad, línea, RFC…):
+
+```text
+[consulta 1]
+informe|ventas.producto_mes
+[opciones 1]
+informe|ventas.producto_mes
+parametro|producto
+buscado|pizza
+codigo|producto|unidad|tipo|linea
+LKP-HW1|Pizza Hawaiana|Bulto|Inventariable|Línea predeterminada
+LKP-HW2|Pizza Hawaiana |KG|Inventariable|Línea predeterminada
+hay_mas|no
+aviso|Hay 2 productos que coinciden con «pizza» (producto): elija uno y mande su codigo. Pregunte al usuario cuál y consulte con ese valor.
+```
+
+### De un nombre al código (`lookup`, 1.9.0)
+
+Un parámetro de un `report` puede declarar qué informe convierte un nombre en su código (dkl-ddm 1.9,
+`ESPEC-report-dashboard.md` §3.10):
+
+```dkl
+param "producto" string title "Producto (código)" lookup "ventas.productos_buscar"
+param "producto" string title "Producto (código)" lookup "ventas.productos_buscar" column "codigo"
+```
+
+El primer parámetro del buscador recibe el texto; el valor sale de la primera columna (o de `column`) y el nombre, de
+la segunda (o de la primera que no sea `column`). El buscador puede estar en otro paquete: `dbext` le da al motor el
+puntero `cfg.lookup` (`dbext.ddm.__lookup_fetch`), que lo encuentra en `sys_ddm_index` y revisa su privilegio.
+
+- **Describir** (`GET /!/dbext/ddm/<nombre>/`) trae `lookup` y `column` en los parámetros que los declaran. El **mapa**
+  dice «o nombre» en esos parámetros.
+- **Servicio JSON:** solo con **`"lookup": 1`** en el cuerpo (`POST /!/dbext/ddm/<nombre>/`); sin él, responde igual que
+  antes (el texto va como código).
+  - Resuelto: `{"success": true, "data": {…, "rows": […], "lookups": […]}}`; `lookups` dice qué se tomó (`param`,
+    `text`, `status`, `report`, `column`, `value`, `name`).
+  - Con opciones, **el informe no se ejecuta**: `{"success": false, "code": "lookup_options", "message": "Hay 2
+    productos que coinciden con «pizza»…", "lookups": [{…, "columns": […], "rows": […], "more": false}]}`, **sin
+    `data`**: quien no conozca `code` muestra el mensaje y nunca confunde opciones con datos.
+  - Sin coincidencias: `"code": "lookup_none"`, igual. Los demás errores no cambian (sin `code`).
+- Desde DKL: `dbext.ddm.lookup(db, nombre, params)` → `{status, params, lookups}` (lo de `elem.lookup`).
+
+Pruebas: `pruebas/ddm/servicio.py`, `pruebas/ddm/agente.py` y `pruebas/ddm/lookup.py` (ver `test.md`).
 
 Respuesta, siempre HTTP 200: `{"success": true, "data": …}` o `{"success": false, "message": "…"}`.
 

@@ -85,3 +85,9 @@ python3 -I pruebas/ddm/agente.py --host v12ri1.localhost --raiz /srv/v12lab/dkri
 | Privilegio quitado entre el mapa y la consulta (manual, 2026-12-24: grupo del usuario dado de baja un momento) | el mapa ya no lo nombra y consultar lo niega; al devolverlo, vuelven |
 | Cliente por nombre (con `cxc.clientes_buscar`, cxc 1.7.0): que no aparece; con varias coincidencias | «No encontré ningún cliente…»; «Hay N clientes que coinciden…» con código\|nombre (1.8.4) |
 | `servicio.py` | lo mismo que con 1.8.2 (el servicio JSON no cambia) |
+| `lookup.py` (1.9.0, con dkl-ddm 1.9.0 y ventas 1.12.0, cxc 1.8.0, cxp 1.11.0): servicio JSON sin `"lookup": 1` | igual que antes: el nombre va como código, sin `lookups` ni opciones |
+| Servicio JSON con `"lookup": 1`: un renglón, el código en minúsculas, dos con el mismo nombre (laboratorio: «Pizza Hawaiana» y «Pizza Hawaiana »), más de 20, ninguno, dos parámetros con opciones, uno resuelto y otro sin coincidencias, cliente, proveedor, informe que no existe | `data.lookups` con lo que se tomó; `lookup_options` / `lookup_none` con `message` y `lookups`, **sin `data`**; 20 opciones y `more: true`; los errores de hoy, sin `code` |
+| Describir y mapa | `lookup` en los parámetros que lo declaran; «o nombre» en el mapa |
+| Consultar: dos nombres con opciones, más de 20, elegir la opción (mandar el código), un solo renglón | dos bloques `[opciones N]` sin `[resultado]`, con el código primero y `hay_mas`; 20 y `hay_mas\|si`; sin opciones; aviso del código |
+| `agente.py` y `servicio.py` con 1.9.0 | iguales (51 de 51; en `dkri1`, `servicio.py` 40 de 48: las 8 que fallan piden `ventas2`, que esa raíz no tiene) |
+| Búsqueda (`GET ?q=`) con 1.9.0 | igual que antes (la respuesta es una lista: no se toma por la de opciones) |

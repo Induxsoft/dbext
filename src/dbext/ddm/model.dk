@@ -36,7 +36,31 @@ module "Servicio de DDM (JSON) :Ddm"
     run::&db,&params,&input_data
     {
         if @@(params,"$_entity_id") == "" { do rise_error(404,"Indique qué ejecutar: POST /!/dbext/ddm/<nombre>/") }
+        // 1.9: con "lookup": 1, antes de ejecutar un informe se buscan los nombres de sus parámetros con lookup. Con
+        // opciones o sin coincidencias el informe no se ejecuta: {success: false, code: lookup_options|lookup_none,
+        // message, lookups}, sin data
+        ref lks = @null
+        if isnull(input_data) { ref input_data = record.create() }
+        if field.dnum(input_data,"lookup",0) == 1
+        {
+            ref ip = @@(input_data,"&params")
+            ref lr = dbext.ddm.lookup(db,@@(params,"$_entity_id"),ip)
+            ref lks = @@(lr,"&lookups")
+            st = @@(lr,"$status")
+            if st != "resolved"
+            {
+                new la {}
+                la<"_lookup_answer">: 1
+                la<"code">: "lookup_" + st
+                la<"message">: dbext.ddm.lookup_message(lks)
+                la<"lookups*">: lks
+                return la
+            }
+            ref input_data = record.copy(input_data,"*")
+            input_data<"params*">: @@(lr,"&params")
+        }
         ref data = dbext.ddm.run(db,@@(params,"$_entity_id"),input_data)
+        if not(isnull(lks)) { data<"lookups*">: lks }
         return data
         exception{ do catch() }
     }
@@ -44,8 +68,29 @@ module "Servicio de DDM (JSON) :Ddm"
     answer::&params,&input_data,&output_data,&error_info
     {
         new r { @"success": @true }
-        if isnull(error_info) { r<"data*">: output_data }
-        else
+        la = 0
+        // la respuesta de lookup es un registro; la de una búsqueda (GET ?q=) es una lista
+        if isnull(error_info) && not(isnull(output_data))
+        {
+            codeblock
+            {
+                la = field.dnum(output_data,"_lookup_answer",0)
+                exception
+                {
+                    do pop_exception()
+                    la = 0
+                }
+            }
+        }
+        if la == 1
+        {
+            r<"success">: @false
+            r<"code">: @@(output_data,"$code")
+            r<"message">: @@(output_data,"$message")
+            r<"lookups*">: @@(output_data,"&lookups")
+        }
+        if isnull(error_info) && la == 0 { r<"data*">: output_data }
+        if not(isnull(error_info))
         {
             r<"success">: @false
             r<"message">: @@(error_info,"$message")
@@ -55,6 +100,7 @@ module "Servicio de DDM (JSON) :Ddm"
         js = replace(replace(js,'"executable":1','"executable":true'),'"executable":0','"executable":false')
         js = replace(replace(js,'"readonly":1','"readonly":true'),'"readonly":0','"readonly":false')
         js = replace(replace(js,'"truncated":1','"truncated":true'),'"truncated":0','"truncated":false')
+        js = replace(replace(js,'"more":1','"more":true'),'"more":0','"more":false')
         @http_context<"response/headers/status">: 200
         @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
         @http_context<"response/output">: "text"
