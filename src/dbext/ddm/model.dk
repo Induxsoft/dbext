@@ -1,0 +1,60 @@
+#include "dkli.dkh"
+#!
+/*
+	Servicio de consulta de los DDM de los paquetes (índice sys_ddm_index), para un agente o una página:
+		GET  /!/dbext/ddm/?q=…&kind=…&pack=…   busca (no carga DDM)
+		GET  /!/dbext/ddm/<nombre>/             describe
+		POST /!/dbext/ddm/<nombre>/             ejecuta: {"params": {…}}, en un tablero "run": 1, en un element id o key
+	Respuesta, siempre HTTP 200: {success: true, data} o {success: false, message}. Requiere sesión de V12. Las funciones
+	están en _lib/ddm.dkh (dbext.ddm.search, describe y run).
+*/
+module "Servicio de DDM (JSON) :Ddm"
+{
+    // El mensaje, sin línea ni código del motor
+    catch::
+    {
+        do errordet(@false)
+        do rise_error(last_error_code(),last_error())
+    }
+
+    list::&db,&params
+    {
+        ref data = dbext.ddm.search(db,field.dstr(params,"q",""),field.dstr(params,"kind",""),field.dstr(params,"pack",""))
+        return data
+        exception{ do catch() }
+    }
+
+    read::&db,&params
+    {
+        ref data = dbext.ddm.describe(db,@@(params,"$_entity_id"))
+        return data
+        exception{ do catch() }
+    }
+
+    run::&db,&params,&input_data
+    {
+        if @@(params,"$_entity_id") == "" { do rise_error(404,"Indique qué ejecutar: POST /!/dbext/ddm/<nombre>/") }
+        ref data = dbext.ddm.run(db,@@(params,"$_entity_id"),input_data)
+        return data
+        exception{ do catch() }
+    }
+
+    answer::&params,&input_data,&output_data,&error_info
+    {
+        new r { @"success": @true }
+        if isnull(error_info) { r<"data*">: output_data }
+        else
+        {
+            r<"success">: @false
+            r<"message">: @@(error_info,"$message")
+        }
+        js = to.json(r)
+        js = replace(replace(js,'"success":1','"success":true'),'"success":0','"success":false')
+        js = replace(replace(js,'"executable":1','"executable":true'),'"executable":0','"executable":false')
+        js = replace(replace(js,'"readonly":1','"readonly":true'),'"readonly":0','"readonly":false')
+        @http_context<"response/headers/status">: 200
+        @http_context<"response/headers/content-type">: "application/json;charset=utf-8"
+        @http_context<"response/output">: "text"
+        @http_context<"response/text">: js
+    }
+}

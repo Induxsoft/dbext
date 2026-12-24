@@ -11,3 +11,32 @@ El manual de usuario está disponible aquí: <https://docs.induxsoft.net/es/prod
 Todo el código está disponible en la carpeta [src](https://github.com/Induxsoft/dbext/tree/main/src) 
 
 
+
+## Servicio de DDM (`/!/dbext/ddm/`)
+
+Desde la versión 1.7.0, para que un agente o una página encuentre qué `element`, `report` o `dashboard` de los paquetes
+responde una pregunta, lo describa y lo ejecute **sin abrir los DDM de todos los paquetes**. Es solo de consulta: no
+escribe nada en la base.
+
+- **Índice:** tabla `sys_ddm_index` (un renglón por construcción: `name`, `kind`, `pack_id`, `title`, `description`,
+  `action`, `file`). La llena el instalador de cada paquete que trae la carpeta `_ddm/` (`v12` 1.0.257,
+  `v12.ddm.index.dk`); un paquete sin `_ddm/` se instala igual que antes. El índice copia, no interpreta: `title` y
+  `description` son el `title` y la `note` que declara el `report`, el `dashboard` o el `element` (vacíos si no los
+  declara).
+- **Requiere** `dkl-ddm` 1.6.1 o superior y sesión de V12. Usa la base y los privilegios del usuario.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /!/dbext/ddm/?q=…&kind=…&pack=…` | Busca en el índice (nombre, título y descripción; cada palabra cuenta, sin acentos ni mayúsculas). No carga DDM. Solo devuelve lo que el usuario puede ver |
+| `GET /!/dbext/ddm/<nombre>/` | Describe: carga ese DDM y devuelve, ya resuelto, `title` y `note` del modelo y además: parámetros, grupo y medidas (informe); periodo, indicadores, gráficas y tablas (tablero); campos, claves y cada operación con si escribe, su acción, `when`, lo que fija, exige y valida, y sus ganchos (elemento) |
+| `POST /!/dbext/ddm/<nombre>/` | Ejecuta. Informe: `{"params": {…}}`. Tablero: `{"params": {…}}` da su plan; con `"run": 1`, todo calculado. Elemento: `{"id": n}` o `{"key": {…}}` para `read`; si no, `list` (`filter`, `order`, `page`, `size`, `fields`) |
+
+Respuesta, siempre HTTP 200: `{"success": true, "data": …}` o `{"success": false, "message": "…"}`.
+
+- Solo se ejecuta lo que declara `action` (el privilegio de V12). Un `element` sin acción (por ejemplo un buscador) se
+  indexa y se describe, pero no se ejecuta por el servicio (`"executable": false`).
+- Las operaciones que escriben responden que todavía no están disponibles.
+- Cada petición carga solo el DDM de lo que se pide; el motor de elementos se carga solo en estas rutas.
+- Desde DKL, sin HTTP (después de `include "dbext/_lib/ddm.dkh"` en el cuerpo del punto de entrada):
+  `dbext.ddm.search(db, q, kind, pack)`, `dbext.ddm.describe(db, nombre)` y `dbext.ddm.run(db, nombre, cuerpo)`. Los
+  errores son `rise_error(código HTTP, mensaje)`.

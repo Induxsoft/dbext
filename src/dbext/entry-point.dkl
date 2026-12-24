@@ -30,6 +30,15 @@ module "Controller configs"
 
 	if @@(@http_context,"$session/user/ids") == ""
 	{
+		// El servicio de DDM responde JSON también sin sesión
+		if @@(@http_context,"$request/get/_program") == "ddm"
+		{
+			@http_context<"request/headers/http_accept"> : "application/json"
+			@http_context<"response/headers/content-type"> : "application/json;charset=utf-8"
+			@http_context<"response/output"> : "text"
+			@http_context<"response/text"> : '{"success":false,"message":"Inicie sesión en V12."}'
+			return
+		}
 		if file.exists("webshell/lost.dk") { include "webshell/lost.dk" }
 		else { @http_context<"response/headers/location"> : "/" }
 		return
@@ -37,6 +46,9 @@ module "Controller configs"
 
 	// Al guardar un formato se carga en el servicio de PDF
 	if @@(@http_context,"$request/get/_program") == "formatos" && toupper(@@(@http_context,"$request/headers/request_method")) != "GET" { include "dbr.formatos.pdf.dkl" }
+
+	// Servicio de DDM: el motor de elementos solo se carga en sus rutas (/!/dbext/ddm/)
+	if @@(@http_context,"$request/get/_program") == "ddm" { include "dbext/_lib/ddm.dkh" }
 
 	//No modifique a menos que sepa lo que está haciendo
 	do crudl.routes.pattern("/_program/")
@@ -73,6 +85,7 @@ module "Controller configs"
 	do crudl.routes.entity("/install_log/","install_log")
 	do crudl.routes.entity("/cdocumentos/","cdocumentos")
 	do crudl.routes.entity("/host-site-config/","host_site_config")
+	do crudl.routes.entity("/ddm/","ddm")
 
 	@dbmvc_path="crudl/"
 	

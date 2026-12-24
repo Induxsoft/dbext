@@ -1,0 +1,410 @@
+#include "dkli.dkh"
+#!
+/*
+	Servicio de consulta de los DDM de los paquetes (índice sys_ddm_index, que llena el instalador de cada paquete con
+	_ddm/). Busca, describe y ejecuta un element, report o dashboard sin abrir los DDM de todos los paquetes: cada
+	petición carga solo el .ddm de lo que se pide.
+
+	Desde DKL (con la conexión de la sesión de V12):
+		dbext.ddm.search(db, q, kind, pack)   lista [{name, kind, pack, title, description, action, executable}]
+		                                      (lo del índice: no carga DDM)
+		dbext.ddm.describe(db, name)          carga ese DDM: title, note, parámetros y medidas (report); periodo,
+		                                      indicadores, gráficas y tablas (dashboard); campos, claves y operaciones
+		                                      (element). title y note salen del modelo, no del índice
+		dbext.ddm.run(db, name, body)         informe: {"params": {…}}; tablero: {"params": {…}} (plan) o con "run": 1
+		                                      (todo calculado); element: {"id": n} o {"key": {…}} (read), si no list
+		                                      ({"filter", "order", "page", "size", "fields"})
+	Los errores son rise_error(código HTTP, mensaje en español).
+
+	Seguridad: buscar devuelve solo lo que el usuario puede ver (sin acción, o con el privilegio de su acción). Solo se
+	ejecuta lo que declara action, con la seguridad de V12 (elem.v12.authorize); las operaciones que escriben no están
+	disponibles.
+
+	Carga el motor de elementos completo: inclúyase solo en las rutas /ddm/, con la sentencia include y en el cuerpo del
+	punto de entrada (dentro de una función, sus funciones no quedan registradas). Requiere functions.dkh, serialize.dkh,
+	dbr.dkh, dbr.apps.dkl, dbr.security.dkl, dbr.events.dkl, dbr.vars.dkl, dbr.folios.dkl y dkl-ddm 1.6.1 o superior.
+*/
+module "Servicio de DDM:"
+{
+	#include "ddm-element.dkh"
+	#include "element.v12.dkh"
+
+	@DBEXT_DDM_CACHE = "data/dbext/ddm"
+	@DBEXT_DDM_MAX_ROWS = 2000
+	@DBEXT_DDM_SEARCH_LIMIT = 100
+
+	// Renglón del índice; @null si no existe
+	dbext.ddm.__row::&db, name
+	{
+		new p { @"name": trim(name) }
+		ref t = dbr.table(db, "SELECT `name`, kind, pack_id, IFNULL(title, '') AS title, IFNULL(description, '') AS description, IFNULL(`action`, '') AS action, `file` FROM sys_ddm_index WHERE `name` = @name", p)
+		if table.rows(t) == 0 { return @null }
+		new r {}
+		r<"name">: cell.str(t, 0, 0)
+		r<"kind">: cell.str(t, 0, 1)
+		r<"pack">: cell.str(t, 0, 2)
+		r<"title">: cell.str(t, 0, 3)
+		r<"description">: cell.str(t, 0, 4)
+		r<"action">: cell.str(t, 0, 5)
+		r<"file">: cell.str(t, 0, 6)
+		return r
+	}
+
+	dbext.ddm.__allowed::&db, action
+	{
+		if action == "" { return 1 }
+		if dbr.security.isauth(db, action) != 0 { return 1 }
+		return 0
+	}
+
+	// El renglón que el usuario puede ver, o un error
+	dbext.ddm.__visible::&db, name
+	{
+		ref r = dbext.ddm.__row(db, name)
+		if isnull(r) { do rise_error(404, "No existe '" + name + "' en el índice de DDM. Búsquelo con /!/dbext/ddm/?q=…") }
+		if not(dbext.ddm.__allowed(db, @@(r, "$action"))) { do rise_error(403, "No tiene el privilegio que requiere '" + name + "' (" + @@(r, "$action") + ").") }
+		return r
+	}
+
+	// Configuración del motor para el .ddm del renglón, con la conexión de la sesión. La caché de modelos es por paquete
+	// (el instalador la borra) y la de resultados se separa por servidor y base: un proceso atiende a varios inquilinos.
+	dbext.ddm.__config::&db, &r
+	{
+		if not(file.exists(@@(r, "$file"))) { do rise_error(404, "No se encontró el archivo '" + @@(r, "$file") + "' de '" + @@(r, "$name") + "'. Reinstale el paquete " + @@(r, "$pack") + ".") }
+		ref cfg = elem.v12.config(@@(r, "$file"), @DBEXT_DDM_CACHE + "/" + @@(r, "$pack"))
+		cfg<"db*">: db
+		cfg<"qname">: dbr.str(db, "SELECT CONCAT(@@hostname, ':', @@port, '/', DATABASE())", @null)
+		cfg<"report_max_rows">: @DBEXT_DDM_MAX_ROWS
+		cfg<"report_timeout">: 60
+		return cfg
+	}
+
+	// Error del motor con un mensaje entendible
+	dbext.ddm.__fail::&res, name
+	{
+		codigo = @@(res, "#error/code")
+		mensaje = @@(res, "$error/message")
+		if codigo == 204 { mensaje = "No tiene el privilegio que requiere '" + name + "'." }
+		if codigo == 216 { mensaje = "La consulta tardó demasiado. Use un periodo más corto o más filtros." }
+		if codigo == 217 { mensaje = "El resultado tiene demasiados renglones (más de " + str(@DBEXT_DDM_MAX_ROWS) + "). Use un periodo más corto o más filtros." }
+		do rise_error(elem.http_status(res), mensaje)
+		return 0
+	}
+
+	dbext.ddm.__escape_like::w
+	{
+		return replace(replace(replace(w, "\\", "\\\\"), "%", "\\%"), "_", "\\_")
+	}
+
+	// Busca en el índice: cada palabra de q debe aparecer en el nombre, el título o la descripción (sin distinguir
+	// acentos ni mayúsculas). kind y pack filtran; vacíos, no.
+	dbext.ddm.search::&db, q, kind, pack
+	{
+		kind = tolower(trim(kind))
+		if kind != "" && not(isanyword(kind, "element,report,dashboard")) { do rise_error(400, "kind debe ser element, report o dashboard.") }
+		new p {}
+		sql = "SELECT `name`, kind, pack_id, IFNULL(title, '') AS title, IFNULL(description, '') AS description, IFNULL(`action`, '') AS action FROM sys_ddm_index WHERE 1 = 1"
+		if kind != ""
+		{
+			p<"kind">: kind
+			sql = sql + " AND kind = @kind"
+		}
+		if trim(pack) != ""
+		{
+			p<"pack">: trim(pack)
+			sql = sql + " AND pack_id = @pack"
+		}
+		ref ws = split(trim(q), " ")
+		n = 0
+		for i = 0; i < list.count(ws)
+		{
+			w = trim(list.str(ws, i))
+			if w != ""
+			{
+				p<"w" + str(n)>: "%" + dbext.ddm.__escape_like(w) + "%"
+				sql = sql + " AND CONVERT(CONCAT_WS(' ', `name`, IFNULL(title, ''), IFNULL(description, '')) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci LIKE @w" + str(n)
+				n = n + 1
+			}
+		}
+		sql = sql + " ORDER BY kind, `name`"
+		ref t = dbr.table(db, sql, p)
+		ref permisos = record.create()
+		ref out = list.create()
+		for i = 0; i < table.rows(t)
+		{
+			a = cell.str(t, i, 5)
+			pk = "a_" + a
+			if not(field.exist(permisos, pk)) { permisos<pk>: dbext.ddm.__allowed(db, a) }
+			if field.num(permisos, pk) == 1 && list.count(out) < @DBEXT_DDM_SEARCH_LIMIT
+			{
+				new o {}
+				o<"name">: cell.str(t, i, 0)
+				o<"kind">: cell.str(t, i, 1)
+				o<"pack">: cell.str(t, i, 2)
+				o<"title">: cell.str(t, i, 3)
+				o<"description">: cell.str(t, i, 4)
+				o<"action">: a
+				o<"executable">: a != ""
+				do list.add(out, o)
+			}
+		}
+		return out
+	}
+
+	// Lo del índice que no depende del modelo; title y note salen del modelo cargado (describe)
+	dbext.ddm.__head::&r
+	{
+		new o {}
+		o<"name">: @@(r, "$name")
+		o<"kind">: @@(r, "$kind")
+		o<"pack">: @@(r, "$pack")
+		o<"action">: @@(r, "$action")
+		o<"executable">: @@(r, "$action") != ""
+		return o
+	}
+
+	// title tal cual: el motor pone el nombre a un informe o tablero sin title; entonces va vacío
+	dbext.ddm.__title::&X, name
+	{
+		t = @@(X, "$title")
+		if t == name { return "" }
+		return t
+	}
+
+	dbext.ddm.__report_desc::&R, &o
+	{
+		o<"title">: dbext.ddm.__title(R, @@(o, "$name"))
+		o<"note">: @@(R, "$note")
+		o<"source">: @@(R, "$source")
+		if @@(R, "$of") != "" { o<"of">: @@(R, "$of") }
+		ref ps = list.create()
+		ref pl = @@(R, "&params")
+		if not(isnull(pl))
+		{
+			for i = 0; i < list.count(pl)
+			{
+				ref a = list.obj(pl, i)
+				new x {}
+				x<"name">: @@(a, "$name")
+				x<"kind">: @@(a, "$kind")
+				x<"type">: @@(a, "$type")
+				x<"title">: @@(a, "$title")
+				if @@(a, "$default") != "" { x<"default">: @@(a, "$default") }
+				do list.add(ps, x)
+			}
+		}
+		o<"params*">: ps
+		ref ms = list.create()
+		ref mr = @@(R, "&measures")
+		if not(isnull(mr))
+		{
+			ref mk = list.create_from_fields(mr)
+			for i = 0; i < list.count(mk)
+			{
+				new m {}
+				m<"name">: list.str(mk, i)
+				m<"title">: @@(mr, "$" + list.str(mk, i) + "/title")
+				do list.add(ms, m)
+			}
+		}
+		o<"measures*">: ms
+		if @@(R, "$by") != ""
+		{
+			o<"group_by">: @@(R, "$by")
+			o<"group_title">: @@(R, "$bytitle")
+		}
+		if @@(R, "#limit") > 0 { o<"limit">: @@(R, "#limit") }
+		return o
+	}
+
+	// Gráficas o tablas de un tablero: id, título, informe del que salen (y medida y tipo en una gráfica)
+	dbext.ddm.__dash_parts::&l
+	{
+		ref out = list.create()
+		if isnull(l) { return out }
+		for i = 0; i < list.count(l)
+		{
+			ref c = list.obj(l, i)
+			new x {}
+			x<"id">: @@(c, "$id")
+			x<"title">: @@(c, "$title")
+			x<"report">: @@(c, "$report")
+			if @@(c, "$measure") != "" { x<"measure">: @@(c, "$measure") }
+			if @@(c, "$type") != "" { x<"type">: @@(c, "$type") }
+			if @@(c, "$period") != "" { x<"period">: @@(c, "$period") }
+			do list.add(out, x)
+		}
+		return out
+	}
+
+	dbext.ddm.__dashboard_desc::&D, &o
+	{
+		o<"title">: dbext.ddm.__title(D, @@(o, "$name"))
+		o<"note">: @@(D, "$note")
+		o<"period">: @@(D, "$period")
+		ref ks = list.create()
+		ref kl = @@(D, "&kpis")
+		if not(isnull(kl))
+		{
+			for i = 0; i < list.count(kl)
+			{
+				ref k = list.obj(kl, i)
+				new x {}
+				x<"id">: @@(k, "$id")
+				x<"title">: @@(k, "$title")
+				x<"format">: @@(k, "$format")
+				x<"expr">: @@(k, "$expr")
+				do list.add(ks, x)
+			}
+		}
+		o<"kpis*">: ks
+		o<"charts*">: dbext.ddm.__dash_parts(@@(D, "&charts"))
+		o<"tables*">: dbext.ddm.__dash_parts(@@(D, "&tables"))
+		return o
+	}
+
+	// Lo que el motor sabe de cada operación, además de lo que da elem.client_meta: campos que fija (sets), lo que exige
+	// antes de correr (requires), sus validaciones (checks) y los ganchos de cada etapa (hooks)
+	dbext.ddm.__ops_desc::&os, &out
+	{
+		if isnull(os) || isnull(out) { return 0 }
+		ref ok = list.create_from_fields(os)
+		for i = 0; i < list.count(ok)
+		{
+			on = list.str(ok, i)
+			ref O = @@(os, "&" + on)
+			ref d = @@(out, "&" + on)
+			if not(isnull(d))
+			{
+				ref l = @@(O, "&sets")
+				if not(isnull(l))
+				{
+					ref x = list.create()
+					for j = 0; j < list.count(l) { do list.addstr(x, @@(list.obj(l, j), "$name")) }
+					if list.count(x) > 0 { d<"sets*">: x }
+				}
+				ref l = @@(O, "&requires")
+				if not(isnull(l))
+				{
+					ref x = list.create()
+					for j = 0; j < list.count(l)
+					{
+						new q {}
+						q<"fields*">: @@(list.obj(l, j), "&fields")
+						q<"message">: @@(list.obj(l, j), "$message")
+						do list.add(x, q)
+					}
+					if list.count(x) > 0 { d<"requires*">: x }
+				}
+				ref l = @@(O, "&checks")
+				if not(isnull(l))
+				{
+					ref x = list.create()
+					for j = 0; j < list.count(l) { do list.addstr(x, @@(list.obj(l, j), "$message")) }
+					if list.count(x) > 0 { d<"checks*">: x }
+				}
+				ref h = @@(O, "&hooks")
+				if not(isnull(h))
+				{
+					new hs {}
+					ref hk = list.create_from_fields(h)
+					for j = 0; j < list.count(hk)
+					{
+						ref hl = @@(h, "&" + list.str(hk, j))
+						ref x = list.create()
+						if not(isnull(hl))
+						{
+							for z = 0; z < list.count(hl) { do list.addstr(x, @@(list.obj(hl, z), "$function")) }
+						}
+						if list.count(x) > 0 { hs<list.str(hk, j) + "*">: x }
+					}
+					if list.count(list.create_from_fields(hs)) > 0 { d<"hooks*">: hs }
+				}
+			}
+		}
+		return 1
+	}
+
+	// Describe: carga el .ddm del renglón y devuelve nota, parámetros, medidas, indicadores o campos
+	dbext.ddm.describe::&db, name
+	{
+		ref r = dbext.ddm.__visible(db, name)
+		ref cfg = dbext.ddm.__config(db, r)
+		ref o = dbext.ddm.__head(r)
+		n = @@(r, "$name")
+		k = @@(r, "$kind")
+		if k == "report" || k == "dashboard"
+		{
+			ref V = elem.views(cfg)
+			if k == "report"
+			{
+				if not(field.exist(@@(V, "&reports"), n)) { do rise_error(404, "El informe '" + n + "' ya no está en " + @@(r, "$file") + ". Reinstale el paquete " + @@(r, "$pack") + ".") }
+				do dbext.ddm.__report_desc(@@(V, "&reports/" + n), o)
+			}
+			if k == "dashboard"
+			{
+				if not(field.exist(@@(V, "&dashboards"), n)) { do rise_error(404, "El tablero '" + n + "' ya no está en " + @@(r, "$file") + ". Reinstale el paquete " + @@(r, "$pack") + ".") }
+				do dbext.ddm.__dashboard_desc(@@(V, "&dashboards/" + n), o)
+			}
+		}
+		if k == "element"
+		{
+			ref S = elem.model(cfg)
+			if not(field.exist(@@(S, "&elements"), n)) { do rise_error(404, "El elemento '" + n + "' ya no está en " + @@(r, "$file") + ". Reinstale el paquete " + @@(r, "$pack") + ".") }
+			ref m = elem.client_meta(S, n)
+			o<"title">: field.dstr(m, "title", "")
+			o<"note">: field.dstr(m, "note", "")
+			o<"readonly">: @@(m, "#readonly") == 1
+			ref ks = list.create_from_fields(m)
+			for i = 0; i < list.count(ks)
+			{
+				f = list.str(ks, i)
+				if not(isanyword(f, "name,readonly,title,note")) { do elem.__cp(m, f, o, f) }
+			}
+			do dbext.ddm.__ops_desc(@@(S, "&elements/" + n + "/operations"), @@(o, "&operations"))
+		}
+		return o
+	}
+
+	// Ejecuta un informe, un tablero o la consulta (list o read) de un element. Solo lo que declara action.
+	dbext.ddm.run::&db, name, &body
+	{
+		ref r = dbext.ddm.__visible(db, name)
+		n = @@(r, "$name")
+		if @@(r, "$action") == "" { do rise_error(403, "'" + n + "' no se ejecuta por este servicio: no declara una acción (privilegio).") }
+		if isnull(body) { ref body = record.create() }
+		ref ps = @@(body, "&params")
+		if isnull(ps) { ref ps = record.create() }
+		ref cfg = dbext.ddm.__config(db, r)
+		k = @@(r, "$kind")
+		ref res = @null
+		if k == "report" { ref res = elem.report(cfg, n, ps) }
+		if k == "dashboard"
+		{
+			if field.dnum(body, "run", 0) == 1 { ref res = elem.api.__dash_full(cfg, n, ps) }
+			else { ref res = elem.dashboard(cfg, n, ps) }
+		}
+		if k == "element"
+		{
+			op = tolower(field.dstr(body, "op", ""))
+			if op == ""
+			{
+				op = "list"
+				if field.exist(body, "id") || field.exist(body, "key") { op = "read" }
+			}
+			if not(isanyword(op, "list,read"))
+			{
+				ref S = elem.model(cfg)
+				if field.exist(@@(S, "&elements/" + n + "/operations"), op)
+				{
+					if @@(S, "#elements/" + n + "/operations/" + op + "/write") { do rise_error(501, "La operación '" + op + "' de '" + n + "' afecta datos: todavía no está disponible en este servicio.") }
+				}
+				do rise_error(400, "Este servicio solo consulta '" + n + "': use list o read.")
+			}
+			ref ep = record.copy(body, "id,key,filter,order,page,size,fields")
+			ref res = elem.run(cfg, n, op, ep, @null)
+		}
+		if @@(res, "#ok") != 1 { do dbext.ddm.__fail(res, n) }
+		return @@(res, "&data")
+	}
+}

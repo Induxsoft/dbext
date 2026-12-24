@@ -431,6 +431,23 @@ model "Variables globales"
         @"appid" ref : "sys_app_catalog"
         @"cat" ref :"sys_app_category"
     }
+    // Índice de los DDM de consulta de los paquetes (_ddm/): un renglón por element, report o dashboard. Lo llena el
+    // instalador de cada paquete (v12.ddm.index.dk) y lo lee el servicio /!/dbext/ddm/
+    entity "sys_ddm_index"
+    {
+        @"name" string(100) key
+        @"kind" string(16) required // element, report o dashboard
+        @"pack_id" string(32) required
+        @"title" string(255)
+        @"description" mmemo // note, tal cual
+        @"action" string(32) // privilegio; en un element, el de su list
+        @"file" string(255) required // .ddm que hay que cargar, relativo a la raíz de Devkron
+
+        index "sys_ddm_index_pack"
+        {
+            field "pack_id"
+        }
+    }
     // Acciones Generales o Especificas de elementos de la aplicación
     entity "sys_app_item_action"
     {

@@ -1,0 +1,17 @@
+#include "dkli.dkh"
+#!
+module "DdmController"
+{
+    point @list to Ddm.list
+    point @read to Ddm.read
+    point @create to Ddm.run
+    ref @update = @null
+    ref @delete = @null
+    ref @blank = @null
+
+    // Siempre JSON, aunque lo abra un navegador, y siempre con HTTP 200
+    @http_context<"request/headers/http_accept">: "application/json"
+    @expected_html = @false
+    point @success_view to Ddm.answer
+    point @fail_view to Ddm.answer
+}
