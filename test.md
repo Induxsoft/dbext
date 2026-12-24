@@ -44,3 +44,15 @@ de laboratorio). Sale con 0 si pasan todas.
 | Tablero (plan) | sin cambios |
 | 1.8.1: `ventas.netas_por_cliente` de un año (más de 2000 clientes, menos de 10000) con `limit` 200 | una sola consulta (tarda lo mismo o menos que con `limit` 2000), `totals` iguales a los de 2000 |
 
+### Parámetros que no existen (1.8.2)
+
+`pruebas/ddm/servicio.py`, sección «Parámetros que no existen».
+
+| Caso | Espera |
+|---|---|
+| Tablero `ventas.utilidad` con `periodo` (plan y `run: 1`) | `success` false: «El tablero 'ventas.utilidad' no tiene el parámetro 'periodo'. Recibe: period.» |
+| Tablero `ventas.utilidad` con `run: 1` y `period` de noviembre | `success` true y `period.from` = 2026-11-01 |
+| Informe `ventas.utilidad_total` con `period` | `success` false: nombra `period` y, tras «Recibe:», sus parámetros (`periodo`, …) |
+| Informe con dos que no existen (`desde`, `hasta`) | «no tiene los parámetros 'desde', 'hasta'» |
+| Informe con sus parámetros (`periodo`) y `limit` | responde como antes |
+| Las pantallas (VD31–VD34, logística) | no pasan por `dbext.ddm.run`: llaman a `elem.report` directamente |

@@ -581,6 +581,71 @@ module "Servicio de DDM:"
 		return @true
 	}
 
+	// 1.8.2: un parámetro que el informe o el tablero no recibe es error 400 con los que sí recibe (antes se ignoraba
+	// en silencio: «periodo» a un tablero que recibe «period» lo calculaba con el periodo por omisión)
+	dbext.ddm.__check_params::&cfg, &r, &ps
+	{
+		if isnull(ps) { return 0 }
+		ref pk = list.create_from_fields(ps)
+		if list.count(pk) == 0 { return 0 }
+		n = @@(r, "$name")
+		k = @@(r, "$kind")
+		ref V = elem.views(cfg)
+		ref ok = record.create()
+		ref nombres = list.create()
+		que = "El tablero"
+		if k == "dashboard"
+		{
+			if not(field.exist(@@(V, "&dashboards"), n)) { do rise_error(404, "El tablero '" + n + "' ya no está en " + @@(r, "$file") + ". Reinstale el paquete " + @@(r, "$pack") + ".") }
+			ok<"period">: 1
+			do list.addstr(nombres, "period")
+		}
+		if k == "report"
+		{
+			que = "El informe"
+			if not(field.exist(@@(V, "&reports"), n)) { do rise_error(404, "El informe '" + n + "' ya no está en " + @@(r, "$file") + ". Reinstale el paquete " + @@(r, "$pack") + ".") }
+			ref R = @@(V, "&reports/" + n)
+			ref pl = @@(R, "&params")
+			if not(isnull(pl))
+			{
+				for i = 0; i < list.count(pl)
+				{
+					pn = @@(list.obj(pl, i), "$name")
+					ok<pn>: 1
+					do list.addstr(nombres, pn)
+				}
+			}
+		}
+		malos = ""
+		cuantos = 0
+		for i = 0; i < list.count(pk)
+		{
+			f = list.str(pk, i)
+			if not(field.exist(ok, f))
+			{
+				if cuantos > 0 { malos = malos + ", " }
+				malos = malos + "'" + f + "'"
+				cuantos = cuantos + 1
+			}
+		}
+		if cuantos == 0 { return 0 }
+		m = que + " '" + n + "' no tiene el parámetro " + malos + "."
+		if cuantos > 1 { m = que + " '" + n + "' no tiene los parámetros " + malos + "." }
+		if list.count(nombres) == 0 { m = m + " No recibe parámetros." }
+		else
+		{
+			lista = ""
+			for i = 0; i < list.count(nombres)
+			{
+				if i > 0 { lista = lista + ", " }
+				lista = lista + list.str(nombres, i)
+			}
+			m = m + " Recibe: " + lista + "."
+		}
+		do rise_error(400, m)
+		return 0
+	}
+
 	dbext.ddm.run::&db, name, &body
 	{
 		ref r = dbext.ddm.__visible(db, name)
@@ -612,6 +677,7 @@ module "Servicio de DDM:"
 			if lim > @DBEXT_DDM_LIMIT_MAX { lim = @DBEXT_DDM_LIMIT_MAX }
 			cfg<"report_limit">: lim
 		}
+		if k == "report" || k == "dashboard" { do dbext.ddm.__check_params(cfg, r, ps) }
 		ref res = @null
 		if k == "report" { ref res = elem.report(cfg, n, ps) }
 		if k == "dashboard"

@@ -39,6 +39,16 @@ escribe nada en la base.
 - Los indicadores de un tablero se calculan con todos los renglones de sus informes.
 - Desde DKL: `dbext.ddm.run(db, nombre, {"params": {…}, "limit": n})`. Quien llama al motor directamente (las pantallas) sin `report_limit` recibe lo mismo que antes.
 
+### Parámetros que no existen (1.8.2)
+- Al ejecutar un informe o un tablero, un nombre en `params` que no declara es error (`success` false) que dice cuál no existe y cuáles recibe. Antes se ignoraba en silencio: `periodo` a un tablero, que solo recibe `period`, lo calculaba con su periodo por omisión.
+- Un tablero recibe solo `period`; un informe, sus `param` (los da «describir»). Los elementos (`list`, `read`) no cambian.
+- Solo aplica al servicio: las pantallas llaman al motor directamente.
+
+```text
+POST /!/dbext/ddm/ventas.utilidad/   {"params": {"periodo": "month"}}
+{"success": false, "message": "El tablero 'ventas.utilidad' no tiene el parámetro 'periodo'. Recibe: period."}
+```
+
 ```json
 POST /!/dbext/ddm/cxc.documentos_al_corte/   {"params": {"corte": "2026-12-23"}, "limit": 20}
 {"success": true, "data": {"rows": [ … 20 … ], "totals": {"saldo": …, "saldo_mn": …}, "count": 29561,
