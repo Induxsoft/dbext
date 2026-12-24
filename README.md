@@ -77,7 +77,75 @@ POST /!/dbext/ddm/cxc.documentos_al_corte/   {"params": {"corte": "2026-12-23"},
   guarda.
 - Un informe `of element` y un tablero no cambian.
 
-Pruebas: `pruebas/ddm/servicio.py` (ver `test.md`).
+### Para agentes de IA: mapa y consultar, en texto (1.8.3)
+Dos rutas más del mismo servicio, pensadas para un agente de IAE (agent.induxsoft.net). Responden **texto** (no JSON),
+siempre con HTTP 200, y trabajan con la base y los privilegios del usuario de la sesión.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET` o `POST /!/dbext/ddm/map/` | **Mapa**: una línea por informe o tablero que ese usuario puede ejecutar: `nombre \| título \| cuándo usarlo (la nota, sin «Necesita…» ni «Cuadra con…», hasta 260 caracteres) \| params \| columnas o indicadores`. Los parámetros que se repiten en 3 o más informes se explican una vez al principio y en cada línea van solo por nombre. Es el **contexto variable** del motor (`context { endpoint }` del `.iae`, `get_var_context`) |
+| `POST /!/dbext/ddm/query/` | **Consultar**: hasta 5 consultas independientes; la respuesta, en bloques como la de IVÁN. Es una herramienta remota del motor (`answer: ai`) |
+
+**Sesión.** Las dos leen la sesión de V12 de `user_sid` (primer nivel del JSON) o de `params.user_sid` (como la manda el
+motor de IAE), y la verifican como el proveedor de identidad de V12 (`dbr.reconnect` con la conexión del sitio y el
+usuario de `sys_session`); después dejan el usuario y la conexión en `session/user` y `session/idp/database`, donde
+los buscan los privilegios. Sin `user_sid` usan la sesión del navegador (cookie). Sesión ausente, inventada, cerrada
+(V12 cierra la anterior cuando el usuario inicia otra) o de otro sitio: «Sin una sesión válida de V12 no hay informes
+ni datos…», y nada más. No escriben la sesión ni en la respuesta ni en bitácoras.
+
+**Caché.** La descripción de cada informe se guarda en la caché del modelo de su paquete
+(`data/dbext/ddm/<paquete>/map-<md5 del archivo>.json`, por firma del `.ddm`, el título, la nota y la acción del
+índice; el instalador la borra con las demás). El filtro por privilegios se aplica en cada petición, y consultar
+revisa el privilegio de cada consulta (`dbext.ddm.run`).
+
+**Consultar.** Cuerpo: `{"queries": [{…}, …]}`, o una sola consulta en el primer nivel; también dentro de `data` (el
+`_data` de la intención, como lo manda el motor). Cada consulta:
+
+| Campo | |
+|---|---|
+| `name` | informe o tablero del mapa |
+| `params` | sus parámetros. Un periodo `{"from","to"}`; también `["aaaa-mm-dd","aaaa-mm-dd"]` o `"aaaa-mm-dd..aaaa-mm-dd"` |
+| `order` | `columna` o `-columna` (de mayor a menor); el servicio ordena |
+| `limit` | renglones que se muestran (20 si no se dice, 100 a lo más). `[totales]` siempre es de todos |
+| `compare` | otro periodo: `{"from","to"}` (va al parámetro de periodo del informe; en un tablero, a `period`) o `{"<parámetro>": valor}`. Agrega `_referencia`, `_diferencia` y `_variacion_pct` a cada cifra y a los totales, calculados en el servidor. Si el informe agrupa por tiempo (mes, día), cada renglón se compara con el de la misma posición |
+| `share` | una columna numérica: agrega `<columna>_pct_del_total` (renglón entre total, por 100) |
+
+- **Parámetros evidentes:** un nombre que el informe no recibe se toma por el que sí, si es evidente (mismo nombre en
+  otras mayúsculas; uno contiene al otro, como `fecha_corte` y `corte` o `periodo` y `period`; o la forma del valor:
+  un periodo o una fecha cuando el informe tiene uno solo de esa clase) y se avisa (`aviso|Se tomó …`). Si no, el error
+  dice cuáles recibe.
+- **Nombres por códigos:** un parámetro cuyo título dice «código» se resuelve con el buscador del índice
+  `<paquete>.<parámetro>s_buscar` o `…es_buscar` (`ventas.productos_buscar` para `producto`; `clientes_buscar` y
+  `proveedores_buscar` cuando existan), si el usuario tiene su privilegio. Coincidencia exacta de código o una sola:
+  se usa y se avisa. Ninguna: «No encontré ningún producto con «…»… no prueba que no exista», sin datos. Varias: las
+  enumera (código|nombre) para preguntar cuál. Sin buscador o sin su privilegio, el valor va tal cual.
+- **Errores:** cada consulta falla sola (`Error en la consulta N: …`) y dice cómo corregirla; un nombre que no existe
+  trae los más parecidos.
+
+```text
+[consulta 1]
+informe|ventas.netas_por_producto|Ventas netas por producto
+params|periodo=2026-01-01..2026-12-31
+orden|-ventas
+renglones|10
+[resultado 1]
+Producto|cantidad|bruto|descuento|ventas|impuestos|total|ventas_pct_del_total
+FLETE — Servicio de flete|53|530000|20500|509500|81520|591020|56.97
+hay_mas|si|se muestran 1 de 10 renglones; los totales son de todos
+[totales 1]
+ventas|894308.37
+…
+[consulta 2]
+tablero|ventas.utilidad|Utilidad
+periodo|2026-11-01..2026-11-30
+[indicadores 2]
+k4|Margen|39.36 %
+[tabla 2 t1]|Los 20 productos con más utilidad (ventas.utilidad_mejores)
+…
+aviso|Se tomó 'periodo' como 'period' (ventas.utilidad recibe period).
+```
+
+Pruebas: `pruebas/ddm/servicio.py` y `pruebas/ddm/agente.py` (ver `test.md`).
 
 Respuesta, siempre HTTP 200: `{"success": true, "data": …}` o `{"success": false, "message": "…"}`.
 

@@ -28,6 +28,18 @@ module "Controller configs"
 		return
 	}
 
+	// 1.8.3: servicios de DDM en texto para agentes (mapa y consultar): verifican la sesión que llega en user_sid
+	if @@(@http_context,"$request/get/_program") == "ddm"
+	{
+		if isanyword(@@(@http_context,"$request/get/_entity_id"),"map,query")
+		{
+			include "dbext/_lib/ddm.dkh"
+			include "dbext/_lib/ddm.agent.dkh"
+			include "dbext/ddm/agent.dk"
+			return
+		}
+	}
+
 	if @@(@http_context,"$session/user/ids") == ""
 	{
 		// El servicio de DDM responde JSON también sin sesión

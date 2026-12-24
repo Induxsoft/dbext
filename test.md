@@ -56,3 +56,31 @@ de laboratorio). Sale con 0 si pasan todas.
 | Informe con dos que no existen (`desde`, `hasta`) | «no tiene los parámetros 'desde', 'hasta'» |
 | Informe con sus parámetros (`periodo`) y `limit` | responde como antes |
 | Las pantallas (VD31–VD34, logística) | no pasan por `dbext.ddm.run`: llaman a `elem.report` directamente |
+
+### Para agentes: mapa y consultar (1.8.3)
+
+`pruebas/ddm/agente.py` prueba `/!/dbext/ddm/map/` y `/!/dbext/ddm/query/` por HTTP contra un V12 de laboratorio con
+los `_ddm/` de `ventas`, `cxc` e `inventario` indexados, un usuario `ADMIN` y otro sin `VD31` (`VENDEDOR`), los dos con
+contraseña vacía. V12 cierra la sesión anterior de un usuario cuando inicia otra: no correrla a la vez que
+`servicio.py`.
+
+```
+python3 -I pruebas/ddm/agente.py --host v12ri1.localhost --raiz /srv/v12lab/dkri1 --admin ADMIN --limitado VENDEDOR
+```
+
+| Caso | Espera |
+|---|---|
+| Mapa con `user_sid`, con `params.user_sid` (como el motor) y con la cookie | el mismo texto, `text/plain`, HTTP 200; una línea por informe o tablero ejecutable; sin elementos ni informes sin acción |
+| Mapa: parámetros comunes, tablero, nota | «Parámetros que se repiten» una vez; en la línea, solo el nombre; el tablero con `[tablero]` e indicadores; la nota cortada en «. », no en `cxc.documentos_al_corte` |
+| Caché del mapa | `map-*.json` en la caché de cada paquete; en caliente, el mismo texto |
+| Usuario sin `VD31` | su mapa no nombra la utilidad; pedir `ventas.utilidad_total` o `ventas.utilidad` por nombre: «No tiene el privilegio… (VD31)», sin datos |
+| Sesión ausente, inventada, cerrada (el usuario inició otra), con comilla, de más de 64 | mapa y consultar: «Sin una sesión válida de V12…», sin una sola línea con datos |
+| La sesión en la respuesta | nunca aparece |
+| `order` `-ventas`, `limit` 3, `share` | de mayor a menor; `ventas_pct_del_total` = renglón / total × 100; `hay_mas` |
+| Periodo como lista y `compare` `{from,to}` en un informe por mes | `params` y `comparado` con las fechas; `_referencia`, `_diferencia`, `_variacion_pct`; totales comparados; aviso de comparación por posición |
+| `fecha_corte` por `corte`; `periodo` a un tablero | se toma el que recibe y se avisa |
+| `desde`/`hasta` | error de esa consulta con «Recibe: …» |
+| Nombre de producto que existe, que no aparece, informe que no existe y una buena, en una sola petición | cuatro bloques: el primero con el aviso del código; el segundo «No encontré… no prueba que no exista» sin datos; el tercero con los parecidos; el cuarto con sus totales |
+| 6 consultas | solo 5, con aviso |
+| Privilegio quitado entre el mapa y la consulta (manual, 2026-12-24: grupo del usuario dado de baja un momento) | el mapa ya no lo nombra y consultar lo niega; al devolverlo, vuelven |
+| `servicio.py` | lo mismo que con 1.8.2 (el servicio JSON no cambia) |

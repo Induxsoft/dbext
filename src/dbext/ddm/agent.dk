@@ -1,0 +1,49 @@
+#include "dkli.dkh"
+#!
+/*
+	1.8.3: servicios de DDM en texto para un agente de IA (_lib/ddm.agent.dkh). Los incluye entry-point.dkl:
+		GET o POST /!/dbext/ddm/map/     mapa de lo que el usuario puede consultar (contexto variable de IAE)
+		POST       /!/dbext/ddm/query/   consultar (herramienta remota de IAE)
+	Sesión en user_sid (o params.user_sid); sin ella, la del navegador. Siempre HTTP 200 y texto.
+*/
+module "Servicio de DDM para agentes (texto):"
+{
+	ag_out = ""
+	ag_que = @@(@http_context, "$request/get/_entity_id")
+	ref ag_body = record.create()
+	ag_post = @@(@http_context, "$request/post_string")
+	if trim(ag_post) != ""
+	{
+		codeblock
+		{
+			ref ag_body = from.json(ag_post)
+			exception
+			{
+				do pop_exception()
+				ag_out = "Error: el cuerpo no es JSON."
+			}
+		}
+	}
+	if ag_out == ""
+	{
+		ref ag_db = dbext.ddm.ag.db(ag_body)
+		if isnull(ag_db) { ag_out = "Sin una sesión válida de V12 no hay informes ni datos: la sesión no llegó, ya se cerró o no es de este sitio. Pide al usuario que inicie sesión en V12 y abra el asistente desde V12." }
+		else
+		{
+			codeblock
+			{
+				if ag_que == "map" { ag_out = dbext.ddm.ag.map(ag_db) }
+				else { ag_out = dbext.ddm.ag.query(ag_db, ag_body) }
+				exception
+				{
+					ag_out = "Error del servicio de informes: " + dbext.ddm.ag.err(elem.__errmsg(last_error()))
+					do pop_exception()
+				}
+			}
+		}
+	}
+	@http_context<"response/headers/status">: 200
+	@http_context<"response/headers/content-type">: "text/plain;charset=utf-8"
+	@http_context<"response/output">: "text"
+	@http_context<"response/text">: ag_out
+}

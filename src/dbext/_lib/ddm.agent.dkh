@@ -1,0 +1,1116 @@
+#include "dkli.dkh"
+#!
+/*
+	1.8.3: servicio de DDM en texto para un agente de IA (IAE), sobre dbext.ddm.search, describe y run (_lib/ddm.dkh).
+		/!/dbext/ddm/map/     mapa: una línea por informe o tablero que el usuario puede ejecutar (contexto variable)
+		/!/dbext/ddm/query/   consultar: hasta 5 consultas en un POST, respuesta en bloques [consulta]/[resultado]/[totales]
+	Los dos reciben la sesión de V12 en user_sid (primer nivel del JSON o params.user_sid, como la manda el motor de
+	IAE) y la verifican como V12 (dbr.reconnect con la conexión del sitio): con una sesión inválida o cerrada responden
+	un texto claro y nada más. Sin user_sid usan la sesión del navegador (cookie), si la hay. Nunca escriben la sesión.
+	El mapa se arma del índice (sys_ddm_index) y de describir; la línea de cada informe se guarda en la caché del modelo
+	de su paquete (map-<md5 del archivo>.json, que el instalador borra con las demás) y el filtro por privilegios se
+	aplica en cada petición. Consultar revisa el privilegio en cada consulta (dbext.ddm.run).
+	Incluir después de _lib/ddm.dkh, con la sentencia include, en el cuerpo del punto de entrada.
+*/
+module "Servicio de DDM para agentes:"
+{
+	#include "listx.dkh"
+
+	@DBEXT_DDM_AG_MAX_QUERIES = 5
+	@DBEXT_DDM_AG_ROWS = 20
+	@DBEXT_DDM_AG_ROWS_MAX = 100
+	@DBEXT_DDM_AG_NOTE = 260
+
+	// ---------- Sesión
+
+	// Conexión con la sesión que llega en user_sid (o la del navegador); @null si no es válida
+	dbext.ddm.ag.db::&body
+	{
+		sid = trim(field.dstr(body, "user_sid", ""))
+		if sid == ""
+		{
+			ref pp = @@(body, "&params")
+			if not(isnull(pp)) { sid = trim(field.dstr(pp, "user_sid", "")) }
+		}
+		if sid == ""
+		{
+			if @@(@http_context, "$session/user/ids") == "" { return @null }
+			ref sdb = @@(@http_context, "&session/idp/database")
+			return sdb
+		}
+		if length(sid) > 64 { return @null }
+		qn = @@(@http_context, "$session/idp/qname")
+		if qn == "" { return @null }
+		ref db = dbr.reconnect(qn, sid)
+		// Como el proveedor de identidad de V12 (_protected/idp/db_idp_v12.dk): usuario y conexión en la sesión, que es
+		// donde los buscan los privilegios (dbr.apps.action.grant) y el motor de elementos (elem.v12.config)
+		new pu { @"ids": sid }
+		ref u = dbr.rec(db, "SELECT u.userId AS uid, u.userName AS name FROM tuser u INNER JOIN sys_session s ON u.sys_pk = s.iuser WHERE s.sys_guid = @ids AND IFNULL(s.sys_deleted, 0) = 0 AND IFNULL(u.sys_deleted, 0) = 0", pu)
+		if isnull(u)
+		{
+			do dbr.close(db)
+			return @null
+		}
+		new su {}
+		su<"ids">: sid
+		su<"uid">: @@(u, "$uid")
+		su<"name">: @@(u, "$name")
+		if not(field.exist(@http_context, "session")) { @http_context<"session*">: record.create() }
+		@http_context<"session/user*">: su
+		@http_context<"session/idp/database*">: db
+		return db
+		exception
+		{
+			do pop_exception()
+			return @null
+		}
+	}
+
+	// Copia el campo f de src como g en dst, con su tipo
+	dbext.ddm.ag.mv::&src, f, &dst, g
+	{
+		t = field.typeof(src, f)
+		if t == 3 { dst<g + "*">: @@(src, "&" + f) }
+		if t == 2 { dst<g>: @@(src, "#" + f) }
+		if t == 1 { dst<g>: @@(src, "$" + f) }
+		return t
+	}
+
+	// ---------- Formato
+
+	dbext.ddm.ag.n::v
+	{
+		// format redondea al mostrar (lejos del cero), como las pantallas
+		return format(v, "0.##")
+	}
+
+	// Texto de una celda: números con 2 decimales a lo más; sin saltos de línea ni |
+	dbext.ddm.ag.cell::&row, f
+	{
+		t = field.typeof(row, f)
+		if t == 2 { return dbext.ddm.ag.n(@@(row, "#" + f)) }
+		if t == 1 { return replace(replace(replace(@@(row, "$" + f), "|", "/"), "\r", " "), "\n", " ") }
+		return ""
+	}
+
+	// La nota sin lo que ya dice la línea (parámetros) ni lo que no sirve para elegir (Cuadra con…, En SQL…)
+	dbext.ddm.ag.note::note
+	{
+		// Oraciones: se corta en «. » (no en el punto de cxc.documentos_al_corte)
+		resto = replace(replace(note, "\r", " "), "\n", " ")
+		ref ss = list.create()
+		while findstr(resto, ". ") >= 0
+		{
+			po = findstr(resto, ". ")
+			do list.addstr(ss, substring(resto, 0, po))
+			resto = substring(resto, po + 2, length(resto) - po - 2)
+		}
+		n = length(resto)
+		if n > 0
+		{
+			if substring(resto, n - 1, 1) == "." { resto = substring(resto, 0, n - 1) }
+		}
+		do list.addstr(ss, resto)
+		out = ""
+		for i = 0; i < list.count(ss)
+		{
+			s = trim(list.str(ss, i))
+			if s != ""
+			{
+				quita = 0
+				if findstr(s, "Necesita") == 0 { quita = 1 }
+				if findstr(s, "Cuadra con") == 0 { quita = 1 }
+				if findstr(s, "En SQL") == 0 { quita = 1 }
+				if findstr(s, "Hasta ") == 0 { quita = 1 }
+				if quita == 0
+				{
+					if out != "" { out = out + ". " }
+					out = out + s
+				}
+			}
+		}
+		if out != "" { out = out + "." }
+		if length(out) > @DBEXT_DDM_AG_NOTE { out = substring(out, 0, @DBEXT_DDM_AG_NOTE - 1) + "…" }
+		return out
+	}
+
+	dbext.ddm.ag.kind::k, t
+	{
+		if k == "range" { return "periodo {from,to}" }
+		if k == "date" || t == "date" { return "fecha" }
+		if t == "number" || t == "decimal" || t == "int" { return "número" }
+		return "texto"
+	}
+
+	// Mensaje de error sin código ni línea del motor: «{403} No tiene… [Ln= 76]» → «No tiene…»
+	dbext.ddm.ag.err::m
+	{
+		m = trim(m)
+		if substring(m + " ", 0, 1) == "{"
+		{
+			p = findstr(m, "} ")
+			if p > 0 { m = substring(m, p + 2, length(m) - p - 2) }
+		}
+		p = findstr(m, " [")
+		if p < 0 { p = findstr(m, "[Ln=") }
+		if p > 0 { m = trim(substring(m, 0, p)) }
+		return m
+	}
+
+	// ---------- Mapa
+
+	// Línea de un informe o tablero (de describir). Los parámetros comunes van solo por nombre
+	dbext.ddm.ag.line::&d, &comunes
+	{
+		n = @@(d, "$name")
+		k = @@(d, "$kind")
+		l = n
+		if k == "dashboard" { l = l + " [tablero]" }
+		l = l + " | " + @@(d, "$title")
+		nt = dbext.ddm.ag.note(@@(d, "$note"))
+		if nt != "" { l = l + " | " + nt }
+		ps = ""
+		if k == "dashboard" { ps = "period (periodo {from,to}; por omisión " + @@(d, "$period") + ")" }
+		ref pl = @@(d, "&params")
+		if not(isnull(pl))
+		{
+			for i = 0; i < list.count(pl)
+			{
+				ref p = list.obj(pl, i)
+				pn = @@(p, "$name")
+				if ps != "" { ps = ps + ", " }
+				if field.exist(comunes, pn) { ps = ps + pn }
+				else
+				{
+					ps = ps + pn + " (" + dbext.ddm.ag.kind(@@(p, "$kind"), @@(p, "$type")) + ": " + @@(p, "$title")
+					if @@(p, "$default") != "" { ps = ps + "; por omisión " + @@(p, "$default") }
+					ps = ps + ")"
+				}
+			}
+		}
+		if ps == "" { ps = "ninguno" }
+		l = l + " | params: " + ps
+		if k == "report"
+		{
+			if @@(d, "$group_by") != "" { l = l + " | por: " + @@(d, "$group_title") }
+			ref ms = @@(d, "&measures")
+			cs = ""
+			if not(isnull(ms))
+			{
+				for i = 0; i < list.count(ms)
+				{
+					ref m = list.obj(ms, i)
+					if cs != "" { cs = cs + ", " }
+					cs = cs + @@(m, "$name")
+					if @@(m, "$title") != "" && tolower(@@(m, "$title")) != tolower(@@(m, "$name")) { cs = cs + " (" + @@(m, "$title") + ")" }
+				}
+			}
+			if cs == ""
+			{
+				ref cl = @@(d, "&columns")
+				if not(isnull(cl))
+				{
+					for i = 0; i < list.count(cl)
+					{
+						if cs != "" { cs = cs + ", " }
+						cs = cs + @@(list.obj(cl, i), "$name")
+					}
+				}
+			}
+			if cs != "" { l = l + " | columnas: " + cs }
+		}
+		if k == "dashboard"
+		{
+			ref ks = @@(d, "&kpis")
+			cs = ""
+			for i = 0; i < list.count(ks)
+			{
+				ref x = list.obj(ks, i)
+				if cs != "" { cs = cs + ", " }
+				cs = cs + @@(x, "$id") + " " + @@(x, "$title")
+				if @@(x, "$format") == "percent" { cs = cs + " (%)" }
+			}
+			if cs != "" { l = l + " | indicadores: " + cs }
+			ref ts = @@(d, "&tables")
+			cs = ""
+			for i = 0; i < list.count(ts)
+			{
+				ref x = list.obj(ts, i)
+				if cs != "" { cs = cs + ", " }
+				cs = cs + @@(x, "$id") + " " + @@(x, "$title")
+			}
+			if cs != "" { l = l + " | tablas: " + cs }
+		}
+		return l
+	}
+
+	// Descripción en caché (la del modelo de su paquete): map-<md5 del archivo>.json, por firma del archivo
+	dbext.ddm.ag.cached::&db, &r
+	{
+		f = @@(r, "$file")
+		dirc = @DBEXT_DDM_CACHE + "/" + @@(r, "$pack")
+		do dir.ensure(dirc)
+		cfile = dirc + "/map-" + md5(f) + ".json"
+		sig = md5(file.rtext(f)) + "|" + @@(r, "$title") + "|" + @@(r, "$description") + "|" + @@(r, "$action")
+		ref C = @null
+		if file.exists(cfile)
+		{
+			ref C = from.json(file.rtext(cfile))
+			if @@(C, "$signature") != sig { ref C = @null }
+		}
+		if isnull(C)
+		{
+			ref C = record.create()
+			C<"signature">: sig
+		}
+		n = @@(r, "$name")
+		if field.exist(C, n) { return @@(C, "&" + n) }
+		ref d = dbext.ddm.describe(db, n)
+		C<n + "*">: d
+		do file.wtext(cfile, to.json(C))
+		return d
+	}
+
+	dbext.ddm.ag.try_cached::&db, &r
+	{
+		ref d = dbext.ddm.ag.cached(db, r)
+		return d
+		exception
+		{
+			do pop_exception()
+			return @null
+		}
+	}
+
+	// Texto del mapa para el usuario de db
+	dbext.ddm.ag.map::&db
+	{
+		ref t = dbr.table(db, "SELECT `name`, kind, pack_id, IFNULL(title, '') AS title, IFNULL(description, '') AS description, IFNULL(`action`, '') AS action, `file` FROM sys_ddm_index WHERE kind IN ('report', 'dashboard') AND IFNULL(`action`, '') <> '' ORDER BY pack_id, kind DESC, `name`", @null)
+		ref permisos = record.create()
+		ref ds = list.create()
+		ref cuenta = record.create()
+		ref ejemplo = record.create()
+		ref titdif = record.create()
+		fallas = ""
+		for i = 0; i < table.rows(t)
+		{
+			a = cell.str(t, i, 5)
+			pk = "a_" + a
+			if not(field.exist(permisos, pk)) { permisos<pk>: dbext.ddm.__allowed(db, a) }
+			if field.num(permisos, pk) == 1
+			{
+				new r {}
+				r<"name">: cell.str(t, i, 0)
+				r<"kind">: cell.str(t, i, 1)
+				r<"pack">: cell.str(t, i, 2)
+				r<"title">: cell.str(t, i, 3)
+				r<"description">: cell.str(t, i, 4)
+				r<"action">: a
+				r<"file">: cell.str(t, i, 6)
+				ref d = dbext.ddm.ag.try_cached(db, r)
+				if isnull(d) { fallas = fallas + " " + cell.str(t, i, 0) }
+				if not(isnull(d))
+				{
+					do list.add(ds, d)
+					ref pl = @@(d, "&params")
+					if not(isnull(pl))
+					{
+						for j = 0; j < list.count(pl)
+						{
+							ref p = list.obj(pl, j)
+							ck = @@(p, "$name") + "|" + @@(p, "$kind")
+							cuenta<ck>: field.dnum(cuenta, ck, 0) + 1
+							if not(field.exist(ejemplo, ck)) { ejemplo<ck + "*">: p }
+							else
+							{
+								ref ex = @@(ejemplo, "&" + ck)
+								t1 = @@(ex, "$title")
+								t2 = @@(p, "$title")
+								if t1 != t2 { titdif<ck>: 1 }
+							}
+						}
+					}
+				}
+			}
+		}
+		// Comunes: los parámetros con el mismo nombre y clase en 3 o más informes
+		ref comunes = record.create()
+		txc = ""
+		ref cks = list.create_from_fields(cuenta)
+		for i = 0; i < list.count(cks)
+		{
+			k = list.str(cks, i)
+			if field.num(cuenta, k) >= 3
+			{
+				ref p = @@(ejemplo, "&" + k)
+				pn = @@(p, "$name")
+				if not(field.exist(comunes, pn))
+				{
+					comunes<pn>: 1
+					tit = @@(p, "$title")
+					if field.exist(titdif, k)
+					{
+						tit = tit + ", o lo que diga el informe"
+						if @@(p, "$kind") == "range" { tit = "la fecha que diga cada informe" }
+					}
+					txc = txc + "- " + pn + ": " + dbext.ddm.ag.kind(@@(p, "$kind"), @@(p, "$type")) + " (" + tit + ")"
+					if @@(p, "$default") != "" { txc = txc + "; por omisión " + @@(p, "$default") }
+					txc = txc + "\r\n"
+				}
+			}
+		}
+		out = "Informes y tableros de V12 que tu usuario puede consultar (" + str(list.count(ds)) + "). Formato: nombre | título | cuándo usarlo | params | columnas o indicadores.\r\n"
+		out = out + "Fechas en aaaa-mm-dd; un periodo es {\"from\": \"aaaa-mm-dd\", \"to\": \"aaaa-mm-dd\"}. Un parámetro de código (producto, cliente, proveedor…) acepta también el nombre: el servicio lo busca.\r\n"
+		if txc != "" { out = out + "Parámetros que se repiten:\r\n" + txc }
+		pack = ""
+		for i = 0; i < list.count(ds)
+		{
+			ref d = list.obj(ds, i)
+			if @@(d, "$pack") != pack
+			{
+				pack = @@(d, "$pack")
+				out = out + "# " + pack + "\r\n"
+			}
+			out = out + dbext.ddm.ag.line(d, comunes) + "\r\n"
+		}
+		if list.count(ds) == 0 { out = out + "(Ninguno: su usuario no tiene privilegios para ejecutar informes de V12.)\r\n" }
+		if fallas != "" { out = out + "No disponibles por un error al describirlos:" + fallas + "\r\n" }
+		return out
+	}
+
+	// ---------- Consultar
+
+	// Nombre del parámetro que el informe sí recibe para k, si es evidente; "" si no
+	dbext.ddm.ag.alias::k, &v, &pl, &ps
+	{
+		kl = tolower(trim(k))
+		for i = 0; i < list.count(pl)
+		{
+			if tolower(@@(list.obj(pl, i), "$name")) == kl { return @@(list.obj(pl, i), "$name") }
+		}
+		for i = 0; i < list.count(pl)
+		{
+			pn = @@(list.obj(pl, i), "$name")
+			if not(field.exist(ps, pn)) && length(pn) >= 4 && length(kl) >= 4
+			{
+				if findstr(kl, tolower(pn)) >= 0 || findstr(tolower(pn), kl) >= 0 { return pn }
+			}
+		}
+		// Por la forma del valor: un periodo o una fecha, si el informe tiene uno solo de esa clase y no se dio
+		t = field.typeof(v, "x")
+		esrango = 0
+		esfecha = 0
+		if t == 3 { esrango = 1 }
+		if t == 1
+		{
+			s = @@(v, "$x")
+			if length(s) == 10 && substring(s, 4, 1) == "-" && substring(s, 7, 1) == "-" { esfecha = 1 }
+		}
+		cual = ""
+		cuantos = 0
+		for i = 0; i < list.count(pl)
+		{
+			ref p = list.obj(pl, i)
+			pk = @@(p, "$kind")
+			if (esrango == 1 && pk == "range") || (esfecha == 1 && pk == "date")
+			{
+				cuantos = cuantos + 1
+				cual = @@(p, "$name")
+			}
+		}
+		if cuantos == 1
+		{
+			if not(field.exist(ps, cual)) { return cual }
+		}
+		return ""
+	}
+
+	// Un periodo como lista ["aaaa-mm-dd","aaaa-mm-dd"] o "aaaa-mm-dd..aaaa-mm-dd" pasa a {from, to}
+	dbext.ddm.ag.range::&ps, pn
+	{
+		t = field.typeof(ps, pn)
+		if t == 3
+		{
+			ref o = @@(ps, "&" + pn)
+			js = to.json(o)
+			if substring(js, 0, 1) != "[" { return 0 }
+			if list.count(o) == 2
+			{
+				new x {}
+				x<"from">: list.str(o, 0)
+				x<"to">: list.str(o, 1)
+				ps<pn + "*">: x
+			}
+			return 0
+		}
+		if t == 1
+		{
+			s = @@(ps, "$" + pn)
+			if findstr(s, "..") > 0
+			{
+				new x {}
+				x<"from">: trim(substring(s, 0, findstr(s, "..")))
+				x<"to">: trim(substring(s, findstr(s, "..") + 2, length(s) - findstr(s, "..") - 2))
+				ps<pn + "*">: x
+			}
+		}
+		return 0
+	}
+
+	// Buscador de un parámetro de código: <paquete>.<nombre>s_buscar o <nombre>es_buscar en el índice
+	dbext.ddm.ag.finder::&db, pn
+	{
+		new p {}
+		p<"a">: "%." + pn + "s_buscar"
+		p<"b">: "%." + pn + "es_buscar"
+		return dbr.str(db, "SELECT `name` FROM sys_ddm_index WHERE kind = 'report' AND (`name` LIKE @a OR `name` LIKE @b) ORDER BY `name` LIMIT 1", p)
+	}
+
+	// Resuelve un nombre a código con el buscador; devuelve "" si lo resolvió (ps cambia) o el texto del error
+	dbext.ddm.ag.lookup::&db, pn, &ps, &avisos, &salida
+	{
+		valor = trim(field.dstr(ps, pn, ""))
+		if valor == ""
+		{
+			salida<"text">: ""
+			return 1
+		}
+		fn = dbext.ddm.ag.finder(db, pn)
+		if fn == ""
+		{
+			salida<"text">: ""
+			return 1
+		}
+		// Sin el privilegio del buscador, el valor va tal cual (como código)
+		ref fr = dbext.ddm.__row(db, fn)
+		if isnull(fr)
+		{
+			salida<"text">: ""
+			return 1
+		}
+		if not(dbext.ddm.__allowed(db, @@(fr, "$action")))
+		{
+			salida<"text">: ""
+			return 1
+		}
+		ref fd = dbext.ddm.ag.desc(db, fn)
+		ref fpl = @@(fd, "&params")
+		if isnull(fpl)
+		{
+			salida<"text">: ""
+			return 1
+		}
+		if list.count(fpl) == 0
+		{
+			salida<"text">: ""
+			return 1
+		}
+		new fb {}
+		fb<"params*">: record.create()
+		fb<"params/" + @@(list.obj(fpl, 0), "$name")>: valor
+		fb<"limit">: 20
+		ref res = dbext.ddm.run(db, fn, fb)
+		ref rows = @@(res, "&rows")
+		n = 0
+		if not(isnull(rows)) { n = list.count(rows) }
+		ref cl = @@(res, "&columns")
+		c0 = "codigo"
+		c1 = ""
+		if not(isnull(cl))
+		{
+			if list.count(cl) > 0 { c0 = @@(list.obj(cl, 0), "$name") }
+			if list.count(cl) > 1 { c1 = @@(list.obj(cl, 1), "$name") }
+		}
+		if n == 0
+		{
+			salida<"text">: "No encontré ningún " + pn + " con «" + valor + "» (buscado con " + fn + "). Que no aparezca no prueba que no exista: pregunte al usuario por otra palabra o el código."
+			return 1
+		}
+		for i = 0; i < n
+		{
+			if tolower(dbext.ddm.ag.cell(list.obj(rows, i), c0)) == tolower(valor)
+			{
+				salida<"text">: ""
+				return 1
+			}
+		}
+		if n == 1
+		{
+			ref x = list.obj(rows, 0)
+			ps<pn>: dbext.ddm.ag.cell(x, c0)
+			do list.addstr(avisos, pn + " «" + valor + "» = " + dbext.ddm.ag.cell(x, c0) + " " + dbext.ddm.ag.cell(x, c1) + " (de " + fn + ")")
+			salida<"text">: ""
+			return 1
+		}
+		// Varias: si una se llama exactamente así, esa; si no, se pregunta cuál
+		for i = 0; i < n
+		{
+			ref x = list.obj(rows, i)
+			if tolower(trim(dbext.ddm.ag.cell(x, c1))) == tolower(valor)
+			{
+				ps<pn>: dbext.ddm.ag.cell(x, c0)
+				do list.addstr(avisos, pn + " «" + valor + "» = " + dbext.ddm.ag.cell(x, c0) + " " + dbext.ddm.ag.cell(x, c1) + " (de " + fn + ")")
+				salida<"text">: ""
+				return 1
+			}
+		}
+		m = "Hay " + str(n) + " de " + pn + " que coinciden con «" + valor + "»"
+		if n >= 20 { m = m + " (o más)" }
+		m = m + "; pregunte al usuario cuál, o consulte con el código:"
+		for i = 0; i < n
+		{
+			ref x = list.obj(rows, i)
+			m = m + "\r\n" + dbext.ddm.ag.cell(x, c0) + "|" + dbext.ddm.ag.cell(x, c1)
+		}
+		salida<"text">: m
+		return 1
+		exception
+		{
+			m = last_error()
+			do pop_exception()
+			do rise_error(400, m)
+			salida<"text">: ""
+			return 1
+		}
+	}
+
+	// describir con la caché del mapa
+	dbext.ddm.ag.desc::&db, name
+	{
+		ref r = dbext.ddm.__visible(db, name)
+		ref d = dbext.ddm.ag.cached(db, r)
+		return d
+	}
+
+	// Columnas de la tabla de un resultado: las de la consulta (from sql) o el grupo y las medidas
+	dbext.ddm.ag.cols::&res
+	{
+		ref out = list.create()
+		ref cl = @@(res, "&columns")
+		if not(isnull(cl))
+		{
+			for i = 0; i < list.count(cl) { do list.addstr(out, @@(list.obj(cl, i), "$name")) }
+		}
+		if list.count(out) > 0 { return out }
+		ref gs = @@(res, "&groups")
+		if not(isnull(gs))
+		{
+			if list.count(gs) > 1 { do list.addstr(out, "level") }
+			if list.count(gs) > 0 { do list.addstr(out, "label") }
+		}
+		ref ms = @@(res, "&measures")
+		if not(isnull(ms))
+		{
+			for i = 0; i < list.count(ms) { do list.addstr(out, @@(list.obj(ms, i), "$name")) }
+		}
+		return out
+	}
+
+	// Títulos de las columnas: label = título del grupo
+	dbext.ddm.ag.head::&res, &cols
+	{
+		h = ""
+		gt = ""
+		ref gs = @@(res, "&groups")
+		if not(isnull(gs))
+		{
+			if list.count(gs) > 0 { gt = @@(list.obj(gs, list.count(gs) - 1), "$title") }
+		}
+		for i = 0; i < list.count(cols)
+		{
+			c = list.str(cols, i)
+			if i > 0 { h = h + "|" }
+			if c == "label" && gt != "" { h = h + gt }
+			else { h = h + c }
+		}
+		return h
+	}
+
+	// Medidas numéricas (las que se comparan, se suman y dan porcentaje)
+	dbext.ddm.ag.nums::&res
+	{
+		ref out = list.create()
+		ref tt = @@(res, "&totals")
+		if isnull(tt) { return out }
+		ref tk = list.create_from_fields(tt)
+		for i = 0; i < list.count(tk)
+		{
+			if field.typeof(tt, list.str(tk, i)) == 2 { do list.addstr(out, list.str(tk, i)) }
+		}
+		return out
+	}
+
+	dbext.ddm.ag.has::&l, s
+	{
+		for i = 0; i < list.count(l)
+		{
+			if list.str(l, i) == s { return 1 }
+		}
+		return 0
+	}
+
+	dbext.ddm.ag.rowkey::&row
+	{
+		if field.exist(row, "label") { return str(@@(row, "#level")) + "|" + @@(row, "$label") }
+		return "_"
+	}
+
+	dbext.ddm.ag.pct::a, b
+	{
+		if b == 0 { return "" }
+		return dbext.ddm.ag.n((a - b) * 100 / b)
+	}
+
+	// Parámetros en texto: periodo=aaaa-mm-dd..aaaa-mm-dd
+	dbext.ddm.ag.ptext::&ps
+	{
+		out = ""
+		if isnull(ps) { return out }
+		ref pk = list.create_from_fields(ps)
+		for i = 0; i < list.count(pk)
+		{
+			k = list.str(pk, i)
+			if out != "" { out = out + "; " }
+			t = field.typeof(ps, k)
+			if t == 3
+			{
+				ref o = @@(ps, "&" + k)
+				if field.exist(o, "from") { out = out + k + "=" + field.dstr(o, "from", "") + ".." + field.dstr(o, "to", "") }
+				else { out = out + k + "=" + to.json(o) }
+			}
+			if t == 2 { out = out + k + "=" + dbext.ddm.ag.n(@@(ps, "#" + k)) }
+			if t == 1 { out = out + k + "=" + @@(ps, "$" + k) }
+		}
+		return out
+	}
+
+	// Una consulta de un informe: el texto de sus bloques
+	dbext.ddm.ag.report::&db, i, &q, &d, &ps, &avisos, &salida
+	{
+		name = @@(d, "$name")
+		lim = trun(field.dnum(q, "limit", @DBEXT_DDM_AG_ROWS))
+		if lim < 1 { lim = @DBEXT_DDM_AG_ROWS }
+		if lim > @DBEXT_DDM_AG_ROWS_MAX { lim = @DBEXT_DDM_AG_ROWS_MAX }
+		orden = trim(field.dstr(q, "order", ""))
+		share = trim(field.dstr(q, "share", ""))
+		ref cmp = @@(q, "&compare")
+		todo = orden != "" || share != "" || not(isnull(cmp))
+		new b {}
+		b<"params*">: ps
+		b<"limit">: lim
+		if todo { b<"limit">: @DBEXT_DDM_LIMIT_MAX }
+		ref res = dbext.ddm.run(db, name, b)
+		ref rows = @@(res, "&rows")
+		if isnull(rows) { ref rows = list.create() }
+		ref cols = dbext.ddm.ag.cols(res)
+		ref nums = dbext.ddm.ag.nums(res)
+		ref tt = @@(res, "&totals")
+		if isnull(tt) { ref tt = record.create() }
+		// Orden pedido
+		if orden != ""
+		{
+			dsc = substring(orden, 0, 1) == "-"
+			of = orden
+			if dsc { of = trim(substring(orden, 1, length(orden) - 1)) }
+			if dbext.ddm.ag.has(cols, of) == 0 && dbext.ddm.ag.has(nums, of) == 0 { do list.addstr(avisos, "No se ordenó: '" + of + "' no es una columna (columnas: " + replace(to.json(cols), "\"", "") + ").") }
+			else
+			{
+				if dsc { do list.sort_by(rows, of, @true) }
+				else { do list.sort_by(rows, of, @false) }
+			}
+		}
+		// Periodo de referencia
+		ref rref = @null
+		ref tref = record.create()
+		pref = ""
+		porpos = 0
+		if not(isnull(cmp))
+		{
+			ref ps2 = record.copy(ps, "*")
+			ref pl = @@(d, "&params")
+			rn = ""
+			if not(isnull(pl))
+			{
+				for j = 0; j < list.count(pl)
+				{
+					if @@(list.obj(pl, j), "$kind") == "range" && rn == "" { rn = @@(list.obj(pl, j), "$name") }
+				}
+			}
+			if field.exist(cmp, "from")
+			{
+				if rn == "" { do rise_error(400, "compare: el informe no tiene un parámetro de periodo.") }
+				new x {}
+				x<"from">: field.dstr(cmp, "from", "")
+				x<"to">: field.dstr(cmp, "to", "")
+				ps2<rn + "*">: x
+			}
+			else
+			{
+				ref ck = list.create_from_fields(cmp)
+				for j = 0; j < list.count(ck) { do dbext.ddm.ag.mv(cmp, list.str(ck, j), ps2, list.str(ck, j)) }
+			}
+			if rn != "" { do dbext.ddm.ag.range(ps2, rn) }
+			new b2 {}
+			b2<"params*">: ps2
+			b2<"limit">: @DBEXT_DDM_LIMIT_MAX
+			ref res2 = dbext.ddm.run(db, name, b2)
+			ref rref = record.create()
+			ref r2 = @@(res2, "&rows")
+			// Agrupado por tiempo (mes, día…): se empareja por posición; si no, por el renglón (su etiqueta)
+			ref gs = @@(res, "&groups")
+			if not(isnull(gs))
+			{
+				if list.count(gs) > 0
+				{
+					if @@(list.obj(gs, list.count(gs) - 1), "$period") != "" { porpos = 1 }
+				}
+			}
+			if porpos == 1 { do list.addstr(avisos, "Agrupado por tiempo: cada renglón se compara con el de la misma posición del periodo de referencia (el 1.º con el 1.º).") }
+			if not(isnull(r2))
+			{
+				for j = 0; j < list.count(r2)
+				{
+					if porpos == 1 { rref<"p" + str(j) + "*">: list.obj(r2, j) }
+					else { rref<"k" + md5(dbext.ddm.ag.rowkey(list.obj(r2, j))) + "*">: list.obj(r2, j) }
+				}
+			}
+			ref tref = @@(res2, "&totals")
+			if isnull(tref) { ref tref = record.create() }
+			pref = dbext.ddm.ag.ptext(ps2)
+		}
+		// Encabezado
+		out = "[consulta " + str(i) + "]\r\n"
+		out = out + "informe|" + name + "|" + @@(d, "$title") + "\r\n"
+		ref rp = @@(res, "&params")
+		out = out + "params|" + dbext.ddm.ag.ptext(rp) + "\r\n"
+		if pref != "" { out = out + "comparado|" + pref + "\r\n" }
+		if orden != "" { out = out + "orden|" + orden + "\r\n" }
+		nt = list.count(rows)
+		total = trun(field.dnum(res, "rows_total", nt))
+		out = out + "renglones|" + str(total) + "\r\n"
+		// Tabla
+		h = dbext.ddm.ag.head(res, cols)
+		ref extra = list.create()
+		if not(isnull(cmp))
+		{
+			ref hs = split(h, "|")
+			h = ""
+			for j = 0; j < list.count(cols)
+			{
+				c = list.str(cols, j)
+				if j > 0 { h = h + "|" }
+				if dbext.ddm.ag.has(nums, c) { h = h + c + "|" + c + "_referencia|" + c + "_diferencia|" + c + "_variacion_pct" }
+				else { h = h + list.str(hs, j) }
+			}
+		}
+		if share != ""
+		{
+			if dbext.ddm.ag.has(nums, share) == 0 { do list.addstr(avisos, "share: '" + share + "' no es una columna numérica.") }
+			else { h = h + "|" + share + "_pct_del_total" }
+		}
+		out = out + "[resultado " + str(i) + "]\r\n" + h + "\r\n"
+		mostrados = 0
+		for j = 0; j < nt
+		{
+			if mostrados < lim
+			{
+				ref row = list.obj(rows, j)
+				l = ""
+				ref rr = @null
+				if not(isnull(cmp))
+				{
+					if porpos == 1 { ref rr = @@(rref, "&p" + str(j)) }
+					else { ref rr = @@(rref, "&k" + md5(dbext.ddm.ag.rowkey(row))) }
+				}
+				for z = 0; z < list.count(cols)
+				{
+					c = list.str(cols, z)
+					if z > 0 { l = l + "|" }
+					l = l + dbext.ddm.ag.cell(row, c)
+					if not(isnull(cmp)) && dbext.ddm.ag.has(nums, c)
+					{
+						va = @@(row, "#" + c)
+						vb = 0
+						if not(isnull(rr)) { vb = @@(rr, "#" + c) }
+						l = l + "|" + dbext.ddm.ag.n(vb) + "|" + dbext.ddm.ag.n(va - vb) + "|" + dbext.ddm.ag.pct(va, vb)
+					}
+				}
+				if share != "" && dbext.ddm.ag.has(nums, share)
+				{
+					tv = @@(tt, "#" + share)
+					if tv != 0 { l = l + "|" + dbext.ddm.ag.n(@@(row, "#" + share) * 100 / tv) }
+					else { l = l + "|" }
+				}
+				out = out + l + "\r\n"
+				mostrados = mostrados + 1
+			}
+		}
+		if total > mostrados { out = out + "hay_mas|si|se muestran " + str(mostrados) + " de " + str(total) + " renglones; los totales son de todos\r\n" }
+		if total == 0 { out = out + "(sin renglones)\r\n" }
+		if nt < total && todo { out = out + "aviso|el orden, la comparación o el porcentaje solo se aplicaron a los primeros " + str(nt) + " renglones\r\n" }
+		// Totales
+		if list.count(nums) > 0
+		{
+			out = out + "[totales " + str(i) + "]\r\n"
+			for j = 0; j < list.count(nums)
+			{
+				c = list.str(nums, j)
+				l = c + "|" + dbext.ddm.ag.n(@@(tt, "#" + c))
+				if not(isnull(cmp))
+				{
+					va = @@(tt, "#" + c)
+					vb = @@(tref, "#" + c)
+					l = l + "|referencia|" + dbext.ddm.ag.n(vb) + "|diferencia|" + dbext.ddm.ag.n(va - vb) + "|variacion_pct|" + dbext.ddm.ag.pct(va, vb)
+				}
+				out = out + l + "\r\n"
+			}
+		}
+		salida<"text">: out
+		return 1
+		exception
+		{
+			m = last_error()
+			do pop_exception()
+			do rise_error(400, m)
+			return 0
+		}
+	}
+
+	// Una consulta de un tablero: indicadores y sus tablas
+	dbext.ddm.ag.dashboard::&db, i, &q, &d, &ps, &avisos, &salida
+	{
+		name = @@(d, "$name")
+		lim = trun(field.dnum(q, "limit", 10))
+		if lim < 1 { lim = 10 }
+		if lim > @DBEXT_DDM_AG_ROWS_MAX { lim = @DBEXT_DDM_AG_ROWS_MAX }
+		new b {}
+		b<"params*">: ps
+		b<"run">: 1
+		b<"limit">: lim
+		ref res = dbext.ddm.run(db, name, b)
+		ref cmp = @@(q, "&compare")
+		ref vref = record.create()
+		pref = ""
+		if not(isnull(cmp))
+		{
+			ref ps2 = record.copy(ps, "*")
+			if field.exist(cmp, "from")
+			{
+				new x {}
+				x<"from">: field.dstr(cmp, "from", "")
+				x<"to">: field.dstr(cmp, "to", "")
+				ps2<"period*">: x
+			}
+			else { do dbext.ddm.ag.mv(cmp, "period", ps2, "period") }
+			do dbext.ddm.ag.range(ps2, "period")
+			new b2 {}
+			b2<"params*">: ps2
+			b2<"run">: 1
+			b2<"limit">: 1
+			ref res2 = dbext.ddm.run(db, name, b2)
+			ref vl = @@(res2, "&values")
+			for j = 0; j < list.count(vl) { vref<@@(list.obj(vl, j), "$id") + "*">: list.obj(vl, j) }
+			pref = @@(res2, "$period/from") + ".." + @@(res2, "$period/to")
+		}
+		out = "[consulta " + str(i) + "]\r\n"
+		out = out + "tablero|" + name + "|" + @@(d, "$title") + "\r\n"
+		out = out + "periodo|" + @@(res, "$period/from") + ".." + @@(res, "$period/to") + "\r\n"
+		if pref != "" { out = out + "comparado|" + pref + "\r\n" }
+		out = out + "[indicadores " + str(i) + "]\r\n"
+		ref vl = @@(res, "&values")
+		for j = 0; j < list.count(vl)
+		{
+			ref v = list.obj(vl, j)
+			fm = @@(v, "$format")
+			va = @@(v, "#value")
+			l = @@(v, "$id") + "|" + @@(v, "$title") + "|"
+			if fm == "percent" { l = l + dbext.ddm.ag.n(va * 100) + " %" }
+			else { l = l + dbext.ddm.ag.n(va) }
+			if not(isnull(cmp))
+			{
+				ref w = @@(vref, "&" + @@(v, "$id"))
+				vb = 0
+				if not(isnull(w)) { vb = @@(w, "#value") }
+				if fm == "percent" { l = l + "|referencia|" + dbext.ddm.ag.n(vb * 100) + " %|diferencia_puntos|" + dbext.ddm.ag.n((va - vb) * 100) }
+				else { l = l + "|referencia|" + dbext.ddm.ag.n(vb) + "|diferencia|" + dbext.ddm.ag.n(va - vb) + "|variacion_pct|" + dbext.ddm.ag.pct(va, vb) }
+			}
+			out = out + l + "\r\n"
+		}
+		// Tablas del tablero
+		ref ts = @@(res, "&tables")
+		ref rs = @@(res, "&results")
+		for j = 0; j < list.count(ts)
+		{
+			ref tb = list.obj(ts, j)
+			for z = 0; z < list.count(rs)
+			{
+				ref rx = list.obj(rs, z)
+				if @@(rx, "$id") == @@(tb, "$uses")
+				{
+					ref cols = dbext.ddm.ag.cols(rx)
+					ref rows = @@(rx, "&rows")
+					out = out + "[tabla " + str(i) + " " + @@(tb, "$id") + "]|" + @@(tb, "$title") + " (" + @@(rx, "$report") + ")\r\n"
+					out = out + dbext.ddm.ag.head(rx, cols) + "\r\n"
+					for y = 0; y < list.count(rows)
+					{
+						if y < lim
+						{
+							l = ""
+							for c = 0; c < list.count(cols)
+							{
+								if c > 0 { l = l + "|" }
+								l = l + dbext.ddm.ag.cell(list.obj(rows, y), list.str(cols, c))
+							}
+							out = out + l + "\r\n"
+						}
+					}
+					if trun(field.dnum(rx, "rows_total", 0)) > lim { out = out + "hay_mas|si|se muestran " + str(lim) + " de " + field.dstr(rx, "rows_total", "") + "\r\n" }
+				}
+			}
+		}
+		salida<"text">: out
+		return 1
+		exception
+		{
+			m = last_error()
+			do pop_exception()
+			do rise_error(400, m)
+			return 0
+		}
+	}
+
+	// Una consulta completa: nombre, parámetros (corrige los evidentes y resuelve nombres) y su texto; los errores,
+	// solo para esta consulta y con cómo corregirla
+	dbext.ddm.ag.one::&db, i, &q
+	{
+		ref avisos = list.create()
+		name = trim(field.dstr(q, "name", ""))
+		out = ""
+		if name == ""
+		{
+			out = "[consulta " + str(i) + "]\r\nError en la consulta " + str(i) + ": falta name (el nombre del informe o tablero del mapa).\r\n"
+			return out
+		}
+		ref d = dbext.ddm.ag.desc(db, name)
+		k = @@(d, "$kind")
+		if k != "report" && k != "dashboard" { do rise_error(400, "'" + name + "' no es un informe ni un tablero.") }
+		ref ps = @@(q, "&params")
+		if isnull(ps) { ref ps = record.create() }
+		ref ps = record.copy(ps, "*")
+		ref pl = @@(d, "&params")
+		if isnull(pl) { ref pl = list.create() }
+		if k == "dashboard"
+		{
+			ref pl = list.create()
+			new pp {}
+			pp<"name">: "period"
+			pp<"kind">: "range"
+			do list.add(pl, pp)
+		}
+		// Parámetros evidentes: fecha_corte por corte, periodo por period
+		ref pk = list.create_from_fields(ps)
+		for j = 0; j < list.count(pk)
+		{
+			f = list.str(pk, j)
+			existe = 0
+			for z = 0; z < list.count(pl)
+			{
+				if @@(list.obj(pl, z), "$name") == f { existe = 1 }
+			}
+			if existe == 0
+			{
+				new vv {}
+				do dbext.ddm.ag.mv(ps, f, vv, "x")
+				a = dbext.ddm.ag.alias(f, vv, pl, ps)
+				if a != ""
+				{
+					do dbext.ddm.ag.mv(ps, f, ps, a)
+					do field.remove(ps, f)
+					do list.addstr(avisos, "Se tomó '" + f + "' como '" + a + "' (" + name + " recibe " + a + ").")
+				}
+			}
+		}
+		for z = 0; z < list.count(pl)
+		{
+			ref p = list.obj(pl, z)
+			pn = @@(p, "$name")
+			if @@(p, "$kind") == "range" && field.exist(ps, pn) { do dbext.ddm.ag.range(ps, pn) }
+		}
+		// Nombres por códigos
+		for z = 0; z < list.count(pl)
+		{
+			ref p = list.obj(pl, z)
+			pn = @@(p, "$name")
+			if field.exist(ps, pn) && findstr(tolower(@@(p, "$title")), "código") >= 0
+			{
+				new lsal { @"text": "" }
+				do dbext.ddm.ag.lookup(db, pn, ps, avisos, lsal)
+				m = @@(lsal, "$text")
+				if m != ""
+				{
+					out = "[consulta " + str(i) + "]\r\ninforme|" + name + "\r\naviso|" + m + "\r\n"
+					return out
+				}
+			}
+		}
+		// Con do (no con una asignación) un error de la consulta llega a exception con su mensaje
+		new salida { @"text": "" }
+		if k == "report" { do dbext.ddm.ag.report(db, i, q, d, ps, avisos, salida) }
+		else { do dbext.ddm.ag.dashboard(db, i, q, d, ps, avisos, salida) }
+		out = @@(salida, "$text")
+		for j = 0; j < list.count(avisos) { out = out + "aviso|" + list.str(avisos, j) + "\r\n" }
+		return out
+		exception
+		{
+			m = dbext.ddm.ag.err(elem.__errmsg(last_error()))
+			do pop_exception()
+			if findstr(m, "Búsquelo con") >= 0
+			{
+				m = "No existe '" + name + "' en el mapa de informes."
+				ref sug = dbext.ddm.search(db, replace(replace(name, ".", " "), "_", " "), "", "")
+				s = ""
+				for j = 0; j < list.count(sug)
+				{
+					ref x = list.obj(sug, j)
+					if j < 3 && @@(x, "$kind") != "element" && @@(x, "#executable")
+					{
+						if s != "" { s = s + ", " }
+						s = s + @@(x, "$name")
+					}
+				}
+				if s != "" { m = m + " Los más parecidos: " + s + "." }
+			}
+			out = "[consulta " + str(i) + "]\r\ninforme|" + name + "\r\nError en la consulta " + str(i) + ": " + m + "\r\n"
+			for j = 0; j < list.count(avisos) { out = out + "aviso|" + list.str(avisos, j) + "\r\n" }
+			return out
+		}
+	}
+
+	// Hasta 5 consultas: {"queries": [{name, params, order, limit, compare, share}]} o una sola en el primer nivel.
+	// También en data (como las manda el motor de IAE: data = el _data de la intención)
+	dbext.ddm.ag.query::&db, &body
+	{
+		ref src = body
+		if field.typeof(body, "data") == 3 { ref src = @@(body, "&data") }
+		ref qs = @null
+		if field.typeof(src, "queries") == 3 { ref qs = @@(src, "&queries") }
+		if isnull(qs)
+		{
+			ref qs = list.create()
+			if field.exist(src, "name") { do list.add(qs, src) }
+		}
+		n = list.count(qs)
+		if n == 0 { return "Error: no llegó ninguna consulta. Mande {\"queries\": [{\"name\": \"paquete.informe\", \"params\": {…}}]} con nombres del mapa." }
+		out = ""
+		if n > @DBEXT_DDM_AG_MAX_QUERIES { out = "aviso|llegaron " + str(n) + " consultas; solo se hacen las primeras " + str(@DBEXT_DDM_AG_MAX_QUERIES) + "\r\n" }
+		for i = 0; i < n
+		{
+			if i < @DBEXT_DDM_AG_MAX_QUERIES
+			{
+				ref q = list.obj(qs, i)
+				out = out + dbext.ddm.ag.one(db, i + 1, q)
+			}
+		}
+		return out
+	}
+}
