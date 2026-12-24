@@ -37,16 +37,16 @@ module "Servicio de DDM:"
 	dbext.ddm.__row::&db, name
 	{
 		new p { @"name": trim(name) }
-		ref t = dbr.table(db, "SELECT `name`, kind, pack_id, IFNULL(title, '') AS title, IFNULL(description, '') AS description, IFNULL(`action`, '') AS action, `file` FROM sys_ddm_index WHERE `name` = @name", p)
-		if table.rows(t) == 0 { return @null }
+		ref x = dbr.rec(db, "SELECT `name`, kind, pack_id, IFNULL(title, '') AS title, IFNULL(description, '') AS description, IFNULL(`action`, '') AS action, `file` FROM sys_ddm_index WHERE `name` = @name", p)
+		if isnull(x) { return @null }
 		new r {}
-		r<"name">: cell.str(t, 0, 0)
-		r<"kind">: cell.str(t, 0, 1)
-		r<"pack">: cell.str(t, 0, 2)
-		r<"title">: cell.str(t, 0, 3)
-		r<"description">: cell.str(t, 0, 4)
-		r<"action">: cell.str(t, 0, 5)
-		r<"file">: cell.str(t, 0, 6)
+		r<"name">: @@(x, "$name")
+		r<"kind">: @@(x, "$kind")
+		r<"pack">: @@(x, "$pack_id")
+		r<"title">: @@(x, "$title")
+		r<"description">: @@(x, "$description")
+		r<"action">: @@(x, "$action")
+		r<"file">: @@(x, "$file")
 		return r
 	}
 
@@ -402,6 +402,45 @@ module "Servicio de DDM:"
 				do rise_error(400, "Este servicio solo consulta '" + n + "': use list o read.")
 			}
 			ref ep = record.copy(body, "id,key,filter,order,page,size,fields")
+			// fields también como cadena: "codigo, nombre"
+			t_fields = 0
+			if field.exist(body, "fields") { t_fields = field.typeof(body, "fields") }
+			if t_fields == 1
+			{
+				ref fl = list.create()
+				ref fw = split(field.str(ep, "fields"), ",")
+				for i = 0; i < list.count(fw)
+				{
+					w = trim(list.str(fw, i))
+					if w != "" { do list.addstr(fl, w) }
+				}
+				ep<"fields*">: fl
+			}
+			// order también como cadena: "-fecha, folio" (como el order de un element)
+			t_order = 0
+			if field.exist(body, "order") { t_order = field.typeof(body, "order") }
+			if t_order == 1
+			{
+				ref ol = list.create()
+				ref ow = split(field.str(ep, "order"), ",")
+				for i = 0; i < list.count(ow)
+				{
+					w = trim(list.str(ow, i))
+					if w != ""
+					{
+						new oo {}
+						oo<"dir">: "asc"
+						if substring(w, 0, 1) == "-"
+						{
+							w = trim(substring(w, 1, length(w) - 1))
+							oo<"dir">: "desc"
+						}
+						oo<"field">: w
+						do list.add(ol, oo)
+					}
+				}
+				ep<"order*">: ol
+			}
 			ref res = elem.run(cfg, n, op, ep, @null)
 		}
 		if @@(res, "#ok") != 1 { do dbext.ddm.__fail(res, n) }

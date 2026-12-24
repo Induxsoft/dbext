@@ -29,7 +29,7 @@ escribe nada en la base.
 |---|---|
 | `GET /!/dbext/ddm/?q=…&kind=…&pack=…` | Busca en el índice (nombre, título y descripción; cada palabra cuenta, sin acentos ni mayúsculas). No carga DDM. Solo devuelve lo que el usuario puede ver |
 | `GET /!/dbext/ddm/<nombre>/` | Describe: carga ese DDM y devuelve, ya resuelto, `title` y `note` del modelo y además: parámetros, grupo y medidas (informe); periodo, indicadores, gráficas y tablas (tablero); campos, claves y cada operación con si escribe, su acción, `when`, lo que fija, exige y valida, y sus ganchos (elemento) |
-| `POST /!/dbext/ddm/<nombre>/` | Ejecuta. Informe: `{"params": {…}}`. Tablero: `{"params": {…}}` da su plan; con `"run": 1`, todo calculado. Elemento: `{"id": n}` o `{"key": {…}}` para `read`; si no, `list` (`filter`, `order`, `page`, `size`, `fields`) |
+| `POST /!/dbext/ddm/<nombre>/` | Ejecuta. Informe: `{"params": {…}}`. Tablero: `{"params": {…}}` da su plan; con `"run": 1`, todo calculado. Elemento: `{"id": n}` o `{"key": {…}}` para `read`; si no, `list` (`filter`, `order`, `page`, `size`, `fields`; `order` y `fields` también como texto: `"-fecha, folio"`) |
 
 Respuesta, siempre HTTP 200: `{"success": true, "data": …}` o `{"success": false, "message": "…"}`.
 
