@@ -17,8 +17,8 @@
 		                                      con "run": 1 (todo calculado, "limit" en cada tabla y gráfica); element:
 		                                      {"id": n} o {"key": {…}} (read), si no list ({"filter", "order", "page",
 		                                      "size", "fields"})
-	limit (1.8): renglones del último nivel que trae un informe, 200 si no se indica y 2000 a lo más. El corte va en el
-	SQL; totals y count son siempre de todo, y la respuesta trae truncated (true si faltaron renglones) y rows_total
+	limit (1.8): renglones del último nivel que trae un informe, 200 si no se indica y 2000 a lo más. Si los grupos
+	caben en @DBEXT_DDM_MAX_ROWS se traen todos (totales sumados de ellos); si no, el corte va en el SQL. totals y count son siempre de todo, y la respuesta trae truncated (true si faltaron renglones) y rows_total
 	(cuántos renglones tiene completo). Los indicadores de un tablero se calculan con todos los renglones.
 	Los errores son rise_error(código HTTP, mensaje en español).
 
@@ -28,7 +28,7 @@
 
 	Carga el motor de elementos completo: inclúyase solo en las rutas /ddm/, con la sentencia include y en el cuerpo del
 	punto de entrada (dentro de una función, sus funciones no quedan registradas). Requiere functions.dkh, serialize.dkh,
-	dbr.dkh, dbr.apps.dkl, dbr.security.dkl, dbr.events.dkl, dbr.vars.dkl, dbr.folios.dkl y dkl-ddm 1.8.0 o superior.
+	dbr.dkh, dbr.apps.dkl, dbr.security.dkl, dbr.events.dkl, dbr.vars.dkl, dbr.folios.dkl y dkl-ddm 1.8.1 o superior.
 */
 module "Servicio de DDM:"
 {
@@ -36,8 +36,12 @@ module "Servicio de DDM:"
 	#include "element.v12.dkh"
 
 	@DBEXT_DDM_CACHE = "data/dbext/ddm"
-	@DBEXT_DDM_MAX_ROWS = 2000
+	// 1.8.1: tope del motor (report_max_rows). Con limit (siempre, desde 1.8) los grupos que caben en él se traen todos
+	// y los totales se suman de ellos; si pasan, el corte va en el SQL. Los indicadores de un tablero (sin corte) dan 217
+	// si sus renglones pasan de él.
+	@DBEXT_DDM_MAX_ROWS = 10000
 	@DBEXT_DDM_LIMIT = 200
+	@DBEXT_DDM_LIMIT_MAX = 2000
 	@DBEXT_DDM_SEARCH_LIMIT = 100
 
 	// Renglón del índice; @null si no existe
@@ -599,13 +603,13 @@ module "Servicio de DDM:"
 					ls = trim(field.dstr(body, "limit", ""))
 					if ls != ""
 					{
-						if not(dbext.ddm.__digits(ls)) { do rise_error(400, "limit debe ser un número de 1 a " + str(@DBEXT_DDM_MAX_ROWS) + ".") }
+						if not(dbext.ddm.__digits(ls)) { do rise_error(400, "limit debe ser un número de 1 a " + str(@DBEXT_DDM_LIMIT_MAX) + ".") }
 						lim = trun(val(ls))
 					}
 				}
 			}
-			if lim < 1 { do rise_error(400, "limit debe ser un número de 1 a " + str(@DBEXT_DDM_MAX_ROWS) + ".") }
-			if lim > @DBEXT_DDM_MAX_ROWS { lim = @DBEXT_DDM_MAX_ROWS }
+			if lim < 1 { do rise_error(400, "limit debe ser un número de 1 a " + str(@DBEXT_DDM_LIMIT_MAX) + ".") }
+			if lim > @DBEXT_DDM_LIMIT_MAX { lim = @DBEXT_DDM_LIMIT_MAX }
 			cfg<"report_limit">: lim
 		}
 		ref res = @null

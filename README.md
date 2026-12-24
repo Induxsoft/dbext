@@ -23,7 +23,7 @@ escribe nada en la base.
   `v12.ddm.index.dk`); un paquete sin `_ddm/` se instala igual que antes. El índice copia, no interpreta: `title` y
   `description` son el `title` y la `note` que declara el `report`, el `dashboard` o el `element` (vacíos si no los
   declara).
-- **Requiere** `dkl-ddm` 1.8.0 o superior (desde dbext 1.8.0; antes 1.6.1) y sesión de V12. Usa la base y los privilegios del usuario.
+- **Requiere** `dkl-ddm` 1.8.1 o superior (desde dbext 1.8.1; 1.8.0 pedía 1.8.0 y antes 1.6.1) y sesión de V12. Usa la base y los privilegios del usuario.
 
 | Ruta | Qué hace |
 |---|---|
@@ -33,7 +33,8 @@ escribe nada en la base.
 
 ### Cuántos renglones: `limit` (1.8)
 - Un informe (y cada tabla y gráfica de un tablero con `"run": 1`) trae a lo más `limit` renglones del último nivel: **200** si no se indica, **2000** a lo más (un número mayor se toma como 2000; 0, negativo o no numérico es error con mensaje). Antes, con más de 2000 renglones el servicio respondía «demasiados renglones» y nada más.
-- El corte va en el SQL (`dkl-ddm` 1.8, `cfg.report_limit`), en el orden del informe.
+- El corte es en el orden del informe (`dkl-ddm` 1.8, `cfg.report_limit`). Desde 1.8.1, si los grupos son a lo más 10000 (`report_max_rows`), se traen todos en la consulta de siempre y los totales se suman de ellos; si son más, el corte va en el SQL y la cuenta y los totales salen de consultas aparte. Así pedir 200 nunca tarda más que pedir todo.
+- Los indicadores de un tablero dan error si sus renglones pasan de 10000 (antes, 2000).
 - **`totals` y `count` son siempre de todo.** La respuesta trae además `truncated` (`true` si faltaron renglones) y `rows_total` (cuántos tiene completo). Para «los principales», un informe con `order` (por ejemplo `-saldo`) da los de mayor importe primero.
 - Los indicadores de un tablero se calculan con todos los renglones de sus informes.
 - Desde DKL: `dbext.ddm.run(db, nombre, {"params": {…}, "limit": n})`. Quien llama al motor directamente (las pantallas) sin `report_limit` recibe lo mismo que antes.

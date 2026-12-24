@@ -42,4 +42,5 @@ de laboratorio). Sale con 0 si pasan todas.
 | `limit` 2001 | se toma como 2000 |
 | Tablero `ventas.utilidad` con `run` y `limit` 2 | tablas de 2 renglones con `truncated`; indicadores y totales iguales que con 2000 |
 | Tablero (plan) | sin cambios |
+| 1.8.1: `ventas.netas_por_cliente` de un año (más de 2000 clientes, menos de 10000) con `limit` 200 | una sola consulta (tarda lo mismo o menos que con `limit` 2000), `totals` iguales a los de 2000 |
 
