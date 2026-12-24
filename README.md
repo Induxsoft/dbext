@@ -27,9 +27,33 @@ escribe nada en la base.
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /!/dbext/ddm/?q=…&kind=…&pack=…` | Busca en el índice (nombre, título y descripción; cada palabra cuenta, sin acentos ni mayúsculas). No carga DDM. Solo devuelve lo que el usuario puede ver |
-| `GET /!/dbext/ddm/<nombre>/` | Describe: carga ese DDM y devuelve, ya resuelto, `title` y `note` del modelo y además: parámetros, grupo y medidas (informe); periodo, indicadores, gráficas y tablas (tablero); campos, claves y cada operación con si escribe, su acción, `when`, lo que fija, exige y valida, y sus ganchos (elemento) |
+| `GET /!/dbext/ddm/?q=…&kind=…&pack=…` | Busca en el índice (nombre, título y descripción). No carga DDM. Solo devuelve lo que el usuario puede ver. Desde 1.7.1 no exige todas las palabras: primero lo que tiene todas y después lo que tiene algunas (ver «Cómo busca») |
+| `GET /!/dbext/ddm/<nombre>/` | Describe: carga ese DDM y devuelve, ya resuelto, `title` y `note` del modelo y además: parámetros, grupo y medidas (informe; en uno `from sql`, desde 1.7.1, también sus columnas: ver «Columnas de un informe `from sql`»); periodo, indicadores, gráficas y tablas (tablero); campos, claves y cada operación con si escribe, su acción, `when`, lo que fija, exige y valida, y sus ganchos (elemento) |
 | `POST /!/dbext/ddm/<nombre>/` | Ejecuta. Informe: `{"params": {…}}`. Tablero: `{"params": {…}}` da su plan; con `"run": 1`, todo calculado. Elemento: `{"id": n}` o `{"key": {…}}` para `read`; si no, `list` (`filter`, `order`, `page`, `size`, `fields`; `order` y `fields` también como texto: `"-fecha, folio"`) |
+
+### Cómo busca (1.7.1)
+- Cuenta cada palabra de `q` sin acentos ni mayúsculas y sin las palabras vacías («el», «de», «qué», «me», «cuánto»,
+  «los»…). «sin» y «no» sí cuentan.
+- Cada palabra se busca por una raíz simple, como inicio de palabra: se le quita el plural (`es`, `s`), el «se» de un
+  infinitivo, la terminación `ar`/`er`/`ir` o la vocal final (`a`, `e`, `o`), sin bajar de 4 letras. Así «ventas»
+  encuentra «venta» y al revés, y «clientes», «cliente». No hay sinónimos: «venderse» encuentra «vende» y «vendido»,
+  no «venta». La `note` debe llevar las palabras con que se pregunta.
+- Orden: primero por cuántas palabras coinciden; a igual número, pesa más la que está en el nombre o el título (2) que
+  la que está solo en la descripción (1); después `kind` y `name`.
+- Cada resultado trae además `matched` (cuántas palabras coincidieron) y `terms` (cuántas contaron). `matched` igual a
+  `terms` es que tiene todas. Si `q` solo trae palabras vacías, `terms` es 0 y responde como sin `q`.
+
+### Columnas de un informe `from sql` (1.7.1)
+- Describir un informe `from sql` trae `columns`: `[{"name", "type"}]`, con `type` `string`, `decimal`, `datetime`,
+  `time` o `bool`. Las da el motor (`elem.__sql_cols`): corre la consulta con los parámetros por omisión, sin traer
+  renglones (`LEFT JOIN … ON 1 = 0`) y en una transacción de solo lectura. Son las mismas que da ejecutar.
+- Se guardan en la caché del modelo (`data/dbext/ddm/<paquete>/cols-<md5 del archivo>.json`, por firma del modelo y
+  motor); el instalador la borra con las demás al reindexar.
+- Si la consulta falla, describir responde igual, sin `columns` y con `columns_error` (el motivo). El fallo no se
+  guarda.
+- Un informe `of element` y un tablero no cambian.
+
+Pruebas: `pruebas/ddm/servicio.py` (ver `test.md`).
 
 Respuesta, siempre HTTP 200: `{"success": true, "data": …}` o `{"success": false, "message": "…"}`.
 

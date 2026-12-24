@@ -6,9 +6,11 @@
 	petición carga solo el .ddm de lo que se pide.
 
 	Desde DKL (con la conexión de la sesión de V12):
-		dbext.ddm.search(db, q, kind, pack)   lista [{name, kind, pack, title, description, action, executable}]
-		                                      (lo del índice: no carga DDM)
-		dbext.ddm.describe(db, name)          carga ese DDM: title, note, parámetros y medidas (report); periodo,
+		dbext.ddm.search(db, q, kind, pack)   lista [{name, kind, pack, title, description, action, executable,
+		                                      matched, terms}] (lo del índice: no carga DDM), primero lo que tiene
+		                                      todas las palabras y después lo que tiene algunas
+		dbext.ddm.describe(db, name)          carga ese DDM: title, note, parámetros, medidas y columnas (report
+		                                      from sql; o columns_error si su consulta falla); periodo,
 		                                      indicadores, gráficas y tablas (dashboard); campos, claves y operaciones
 		                                      (element). title y note salen del modelo, no del índice
 		dbext.ddm.run(db, name, body)         informe: {"params": {…}}; tablero: {"params": {…}} (plan) o con "run": 1
@@ -96,37 +98,130 @@ module "Servicio de DDM:"
 		return replace(replace(replace(w, "\\", "\\\\"), "%", "\\%"), "_", "\\_")
 	}
 
-	// Busca en el índice: cada palabra de q debe aparecer en el nombre, el título o la descripción (sin distinguir
-	// acentos ni mayúsculas). kind y pack filtran; vacíos, no.
-	dbext.ddm.search::&db, q, kind, pack
+	// Palabras que no cuentan al buscar (ya sin acentos)
+	@DBEXT_DDM_STOPWORDS = "a,al,ante,con,de,del,desde,e,el,ella,en,entre,es,esa,ese,eso,esta,este,esto,estas,estos,fue,ha,han,hay,la,las,le,les,lo,los,me,mi,mis,muy,nos,o,para,pero,por,que,quien,quienes,cual,cuales,cuando,cuanto,cuanta,cuantos,cuantas,como,donde,se,si,son,su,sus,te,tu,tus,tengo,tiene,tienen,u,un,una,unos,unas,y,ya,yo"
+
+	// Texto de búsqueda en minúsculas, sin acentos y con solo letras y dígitos (lo demás, espacio)
+	dbext.ddm.__normalize::q
 	{
-		kind = tolower(trim(kind))
-		if kind != "" && not(isanyword(kind, "element,report,dashboard")) { do rise_error(400, "kind debe ser element, report o dashboard.") }
-		new p {}
-		sql = "SELECT `name`, kind, pack_id, IFNULL(title, '') AS title, IFNULL(description, '') AS description, IFNULL(`action`, '') AS action FROM sys_ddm_index WHERE 1 = 1"
-		if kind != ""
+		s = tolower(q)
+		s = replace(replace(replace(replace(replace(replace(s, "á", "a"), "é", "e"), "í", "i"), "ó", "o"), "ú", "u"), "ü", "u")
+		s = replace(replace(replace(replace(replace(s, "à", "a"), "è", "e"), "ì", "i"), "ò", "o"), "ù", "u")
+		ok = "abcdefghijklmnopqrstuvwxyz0123456789ñ"
+		out = ""
+		n = length(s)
+		for i = 0; i < n
 		{
-			p<"kind">: kind
-			sql = sql + " AND kind = @kind"
+			c = substring(s, i, 1)
+			if findstr(ok, c) >= 0 { out = out + c }
+			else { out = out + " " }
 		}
-		if trim(pack) != ""
+		return out
+	}
+
+	// Raíz simple de una palabra, para que «ventas» encuentre «venta» y al revés: quita el plural (es, s), el «se» de un
+	// infinitivo (venderse), la terminación del infinitivo (ar, er, ir) o la vocal final (a, e, o), sin bajar de 4 letras.
+	// Se busca como inicio de palabra.
+	dbext.ddm.__stem::w
+	{
+		n = length(w)
+		if n > 5
 		{
-			p<"pack">: trim(pack)
-			sql = sql + " AND pack_id = @pack"
+			if right(w, 3) == "rse" { w = substring(w, 0, n - 2) }
 		}
-		ref ws = split(trim(q), " ")
-		n = 0
+		n = length(w)
+		cortado = 0
+		if n > 4
+		{
+			if right(w, 2) == "es" && findstr("dlnrjz", substring(w, n - 3, 1)) >= 0
+			{
+				w = substring(w, 0, n - 2)
+				cortado = 1
+			}
+		}
+		n = length(w)
+		if cortado == 0 && n > 4
+		{
+			if right(w, 1) == "s" { w = substring(w, 0, n - 1) }
+		}
+		n = length(w)
+		if n >= 6
+		{
+			if isanyword(right(w, 2), "ar,er,ir") { return substring(w, 0, n - 2) }
+		}
+		if n >= 5
+		{
+			if findstr("aeo", right(w, 1)) >= 0 { return substring(w, 0, n - 1) }
+		}
+		return w
+	}
+
+	// Palabras de q que cuentan: sin repetir, sin palabras vacías, cada una por su raíz
+	dbext.ddm.__terms::q
+	{
+		ref ws = split(dbext.ddm.__normalize(q), " ")
+		ref vistos = record.create()
+		ref out = list.create()
 		for i = 0; i < list.count(ws)
 		{
 			w = trim(list.str(ws, i))
 			if w != ""
 			{
-				p<"w" + str(n)>: "%" + dbext.ddm.__escape_like(w) + "%"
-				sql = sql + " AND CONVERT(CONCAT_WS(' ', `name`, IFNULL(title, ''), IFNULL(description, '')) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci LIKE @w" + str(n)
-				n = n + 1
+				if not(isanyword(w, @DBEXT_DDM_STOPWORDS))
+				{
+					t = dbext.ddm.__stem(w)
+					if not(field.exist(vistos, "t_" + t))
+					{
+						vistos<"t_" + t>: 1
+						do list.addstr(out, t)
+					}
+				}
 			}
 		}
-		sql = sql + " ORDER BY kind, `name`"
+		return out
+	}
+
+	// Busca en el índice (sin cargar DDM). Primero lo que tiene todas las palabras de q y después lo que tiene algunas,
+	// por cuántas coinciden; a igual número, pesa más el nombre o el título (2) que la descripción (1). Sin distinguir
+	// acentos ni mayúsculas, cada palabra por su raíz y como inicio de palabra, sin palabras vacías. Cada resultado dice
+	// cuántas coincidieron (matched) de cuántas contaron (terms). kind y pack filtran; vacíos, no.
+	dbext.ddm.search::&db, q, kind, pack
+	{
+		kind = tolower(trim(kind))
+		if kind != "" && not(isanyword(kind, "element,report,dashboard")) { do rise_error(400, "kind debe ser element, report o dashboard.") }
+		new p {}
+		w1 = ""
+		if kind != ""
+		{
+			p<"kind">: kind
+			w1 = w1 + " AND kind = @kind"
+		}
+		if trim(pack) != ""
+		{
+			p<"pack">: trim(pack)
+			w1 = w1 + " AND pack_id = @pack"
+		}
+		ref ts = dbext.ddm.__terms(q)
+		nt = list.count(ts)
+		ci = " COLLATE utf8mb4_0900_ai_ci"
+		sql1 = "SELECT `name`, kind, pack_id, IFNULL(title, '') AS title, IFNULL(description, '') AS description, IFNULL(`action`, '') AS action"
+		sql1 = sql1 + ", CONCAT(' ', REGEXP_REPLACE(CONVERT(CONCAT_WS(' ', `name`, IFNULL(title, '')) USING utf8mb4), '[^[:alnum:]]+', ' ')) AS tn"
+		sql1 = sql1 + ", CONCAT(' ', REGEXP_REPLACE(CONVERT(IFNULL(description, '') USING utf8mb4), '[^[:alnum:]]+', ' ')) AS td"
+		sql1 = sql1 + " FROM sys_ddm_index WHERE 1 = 1" + w1
+		pts = ""
+		sm = "0"
+		ss = "0"
+		for i = 0; i < nt
+		{
+			pn = "w" + str(i)
+			p<pn>: "% " + dbext.ddm.__escape_like(list.str(ts, i)) + "%"
+			pts = pts + ", IF(tn" + ci + " LIKE @" + pn + ", 2, IF(td" + ci + " LIKE @" + pn + ", 1, 0)) AS p" + str(i)
+			sm = sm + " + (p" + str(i) + " > 0)"
+			ss = ss + " + p" + str(i)
+		}
+		sql = "SELECT `name`, kind, pack_id, title, description, action, " + sm + " AS m, " + ss + " AS s FROM (SELECT x.*" + pts + " FROM (" + sql1 + ") x) y"
+		if nt > 0 { sql = sql + " WHERE " + sm + " > 0" }
+		sql = sql + " ORDER BY m DESC, s DESC, kind, `name`"
 		ref t = dbr.table(db, sql, p)
 		ref permisos = record.create()
 		ref out = list.create()
@@ -145,6 +240,8 @@ module "Servicio de DDM:"
 				o<"description">: cell.str(t, i, 4)
 				o<"action">: a
 				o<"executable">: a != ""
+				o<"matched">: cell.num(t, i, 6)
+				o<"terms">: nt
 				do list.add(out, o)
 			}
 		}
@@ -325,6 +422,102 @@ module "Servicio de DDM:"
 		return 1
 	}
 
+	// Columnas de un informe from sql, con su tipo: las pide al motor (elem.__sql_cols corre la consulta, con los
+	// parámetros por omisión, sin traer renglones y en una transacción de solo lectura)
+	dbext.ddm.__sql_columns_run::&cfg, &R
+	{
+		ro = 0
+		hayto = 0
+		ref env = @null
+		ref warnings = list.create()
+		ref env = elem.__env(cfg, warnings)
+		do elem.__user_init(env, cfg)
+		ref S = elem.model(cfg)
+		env<"entities*">: @@(S, "&entities")
+		do elem.q.tables(@@(S, "&entities"))
+		new vacios {}
+		ref eff = elem.__rparams_eff(env, R, vacios)
+		do elem.__sql_init()
+		eng = @@(env, "$eng")
+		ref vs = @@(R, "&sqlv")
+		vk = eng
+		if not(field.exist(vs, vk)) { vk = "any" }
+		if not(field.exist(vs, vk)) { do rise_error(0, "el informe no tiene consulta para el motor " + eng) }
+		ref Q = @@(vs, "&" + vk)
+		ref vals = elem.__sql_vals(R, eff)
+		ref qp = record.create()
+		cte = elem.__sql_text(env, @@(Q, "&cte"), qp, vals)
+		main = elem.__sql_text(env, @@(Q, "&main"), qp, vals)
+		if eng == "SQL_SERVER" && @@(Q, "#ordfix") { main = main + " OFFSET 0 ROWS" }
+		if @@(env, "#timeout") > 0 { hayto = elem.__rtimeout(env, @@(env, "#timeout")) }
+		ro = elem.__ro_begin(env)
+		ref cols = elem.__sql_cols(env, cte, main, qp)
+		do elem.__ro_end(env, ro)
+		if hayto { do elem.__rtimeout(env, 0) }
+		ref out = list.create()
+		for i = 0; i < list.count(cols)
+		{
+			new c {}
+			c<"name">: @@(list.obj(cols, i), "$name")
+			c<"type">: @@(list.obj(cols, i), "$type")
+			do list.add(out, c)
+		}
+		return out
+		exception
+		{
+			m = last_error()
+			do pop_exception()
+			do elem.__ro_end(env, ro)
+			if hayto { do elem.__rtimeout(env, 0) }
+			do rise_error(0, m)
+			return @null
+		}
+	}
+
+	// Pone en o las columnas (columns) de un informe from sql, o el motivo (columns_error) si su consulta falla. Se
+	// guardan en la caché del modelo (cols-<md5 del archivo>.json, junto a elements-* y views-*), por firma del
+	// modelo y motor: el instalador la borra con las demás
+	dbext.ddm.__report_cols::&cfg, &V, name, &o
+	{
+		eng = ifstr(@@(cfg, "$engine") == "", "MY_SQL", @@(cfg, "$engine"))
+		sig = @@(V, "$signature")
+		cfile = ""
+		ref C = @null
+		if @@(cfg, "$cache") != ""
+		{
+			do dir.ensure(@@(cfg, "$cache"))
+			cfile = @@(cfg, "$cache") + "/cols-" + md5(@@(cfg, "$models")) + ".json"
+			if file.exists(cfile)
+			{
+				ref C = from.json(file.rtext(cfile))
+				if @@(C, "$signature") != sig { ref C = @null }
+			}
+		}
+		if isnull(C)
+		{
+			ref C = record.create()
+			C<"signature">: sig
+		}
+		k = eng + "|" + name
+		if field.exist(C, k)
+		{
+			o<"columns*">: @@(C, "&" + k)
+			return 1
+		}
+		ref cols = dbext.ddm.__sql_columns_run(cfg, @@(V, "&reports/" + name))
+		o<"columns*">: cols
+		C<k + "*">: cols
+		if cfile != "" { do file.wtext(cfile, to.json(C)) }
+		return 1
+		exception
+		{
+			m = last_error()
+			do pop_exception()
+			o<"columns_error">: "No se obtuvieron las columnas: " + elem.__errmsg(m)
+			return 0
+		}
+	}
+
 	// Describe: carga el .ddm del renglón y devuelve nota, parámetros, medidas, indicadores o campos
 	dbext.ddm.describe::&db, name
 	{
@@ -340,6 +533,7 @@ module "Servicio de DDM:"
 			{
 				if not(field.exist(@@(V, "&reports"), n)) { do rise_error(404, "El informe '" + n + "' ya no está en " + @@(r, "$file") + ". Reinstale el paquete " + @@(r, "$pack") + ".") }
 				do dbext.ddm.__report_desc(@@(V, "&reports/" + n), o)
+				if @@(o, "$source") == "sql" { do dbext.ddm.__report_cols(cfg, V, n, o) }
 			}
 			if k == "dashboard"
 			{
