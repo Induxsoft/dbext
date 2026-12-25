@@ -640,13 +640,13 @@ module "Campos adicionales:dbr.userfields"
 
 	// ---------------------------------------------------------------- pantalla
 
-	// Aviso de configuración inválida, solo a quien puede editar variables (XB42)
+	// Aviso de configuración inválida, solo a quien puede editar variables (XB41, la que pide la pantalla de variables al guardar)
 	__notice::&db, elemento, error
 	{
 		puede = 0
 		codeblock
 		{
-			puede = dbr.security.isauth(db, "XB42")
+			puede = dbr.security.isauth(db, "XB41")
 			exception
 			{
 				do pop_exception()
