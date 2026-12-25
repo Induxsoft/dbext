@@ -41,7 +41,7 @@ model "dbext"
 		operation "read" action "XB120"
 	}
 
-	element "dbext.sel_ciudad" of "ciudad" readonly title "Buscador de ciudades"
+	element "dbext.sel_ciudad" of "ciudad" readonly title "Buscador de ciudades (utilidades generales)"
 	{
 		note "Ciudades para elegir en un domicilio (de clientes, proveedores, almacenes, agentes…): código, nombre, código telefónico y estado, sin las dadas de baja. Filtre por estado. Solo consulta."
 		key "codigo"
@@ -57,9 +57,9 @@ model "dbext"
 		operation "read" action "XB130"
 	}
 
-	element "dbext.sel_divisa" of "divisa" readonly title "Buscador de divisas o monedas"
+	element "dbext.sel_divisa" of "divisa" readonly title "Buscador de divisas o monedas (utilidades generales)"
 	{
-		note "Divisas (monedas) para elegir en una captura: código, descripción, tipo de cambio de hoy y decimales, sin las dadas de baja. Solo consulta."
+		note "Divisas (monedas) para elegir en una captura: código, descripción, tipo de cambio de hoy y decimales, sin las dadas de baja. Solo consulta. Solo sirve para elegir; para consultar o modificar use dbext.divisa."
 		key "codigo"
 		expose "codigo, descripcion, tcambio, decimales"
 		where "ifnull(sys_deleted, 0) = 0"
@@ -70,7 +70,7 @@ model "dbext"
 
 	element "dbext.sel_usuario" of "tuser" readonly title "Buscador de usuarios del sistema"
 	{
-		note "Usuarios del sistema para elegir en una captura (agente, usuario maestro de una autorización, privilegios por elemento): clave (userid) y nombre, sin los dados de baja ni los externos. Solo consulta."
+		note "Usuarios del sistema para elegir en una captura (agente, usuario maestro de una autorización, privilegios por elemento): clave (userid) y nombre, sin los dados de baja ni los externos. Solo consulta. Solo sirve para elegir; para consultar o modificar use dbext.usuario."
 		key "userid"
 		expose "userid, username, external"
 		where "ifnull(sys_deleted, 0) = 0 and ifnull(external, 0) = 0"
@@ -79,7 +79,7 @@ model "dbext"
 		operation "read" action "XB60"
 	}
 
-	element "dbext.sel_grupo_usuarios" of "usergroup" readonly title "Buscador de grupos de usuarios"
+	element "dbext.sel_grupo_usuarios" of "usergroup" readonly title "Buscador de grupos de usuarios (utilidades generales)"
 	{
 		note "Grupos de usuarios (perfiles de seguridad) para elegir en una captura o un filtro: clave (groupid) y descripción, sin los dados de baja. Solo consulta."
 		key "groupid"

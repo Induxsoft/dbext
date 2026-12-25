@@ -105,7 +105,7 @@ model "dbext: catálogos"
 		operation "save" none
 	}
 
-	element "dbext.divisa" of "divisa" : "dbext.catalogo_base" title "Divisa o moneda"
+	element "dbext.divisa" of "divisa" : "dbext.catalogo_base" title "Divisa o moneda y su tipo de cambio"
 	{
 		note "Divisa (moneda): código (automático con la máscara de la variable FXCA058 si se deja vacío), descripción, tipo de cambio y número de decimales. La lista oculta las dadas de baja y busca por código exacto o parte de la descripción. create, update y delete cambian datos (si la divisa ya se usó, la base rechaza el borrado)."
 		expose "codigo, descripcion, tcambio, decimales"
