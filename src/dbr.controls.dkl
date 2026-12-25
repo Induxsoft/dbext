@@ -2,14 +2,28 @@
 #!
 module ":dbr.control"
 {
-    function GenerateHtml(&db,&controls)
+    // Texto que va dentro de un elemento con $"…" (los atributos ya los escapa Devkron)
+    function __esc(s)
     {
-        ref parameters = record.create()
+        return replace(replace(replace(s, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
+    }
 
-        if isset("@control_params"){ ref parameters:@control_params }
-        else if isset("@crud_context"){ ref parameters:@("&parameters") }
-        else if isset("@http_context"){ ref parameters:@@(@http_context,"&request/get") }
-        
+    // Pinta los controles de una definición:
+    //   parameters valor de cada control por su nombre; sin él, el value de la definición
+    //   options    @null para lo de siempre (GenerateHtml), o lo que pide una sección cuyos controles no se envían y
+    //              cuyos textos escribe el usuario (dbr.userfields.section):
+    //              name_attr  atributo que lleva el nombre, en lugar de name (p. ej. "data-uf")
+    //              safe       1: escapa etiquetas, opciones y textos; pinta aquí las opciones de una lista (sin
+    //                         uie.dbSelect, con un renglón vacío); un number acepta decimales y un integer no usa
+    //                         validInteger (lo revisa el navegador con step); un texto largo conserva su primer salto
+    //              no_script  1: no agrega el <script> de validInteger
+    function GenerateHtmlEx(&db,&controls,&parameters,&options)
+    {
+        ref opts = ifnull(options, record.create())
+        name_attr = field.dstr(opts,"name_attr","name")
+        safe = field.dnum(opts,"safe",0)
+        no_script = field.dnum(opts,"no_script",0)
+
         go foreach.fobj(key:ctrlKey, value:ctrlDef) with(controls)
         {
             control = tolower(trim(@@(ctrlDef,"$control")))
@@ -33,6 +47,17 @@ module ":dbr.control"
                 caption = ranychars(tolower(trim(name)), "-_.:;/\\", " ")
                 first_character = toupper(lremove(caption,1))
                 caption = first_character + left(caption,1)
+            }
+
+            // Lo que va dentro de los elementos (label, textarea)
+            htmlcaption = caption
+            htmlvalue = value
+            if safe
+            {
+                htmlcaption = dbr.control.__esc(caption)
+                htmlvalue = dbr.control.__esc(value)
+                // El navegador descarta el primer salto de línea de un textarea
+                if findstr(value, "\n") == 0 || findstr(value, "\r") == 0 { htmlvalue = "\n" + htmlvalue }
             }
 
             is_required = parse.bool(trim(@@(ctrlDef,"$required")))
@@ -61,8 +86,8 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
-                        input(class="form-control rounded-0" type="date" name="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                        input(class="form-control rounded-0" type="date" "#<name_attr>"="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
                     }
                     #!
                     break
@@ -72,8 +97,8 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
-                        input(class="form-control rounded-0" type="time" name="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                        input(class="form-control rounded-0" type="time" "#<name_attr>"="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
                     }
                     #!
                     break
@@ -83,8 +108,8 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
-                        input(class="form-control rounded-0" type="datetime-local" name="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                        input(class="form-control rounded-0" type="datetime-local" "#<name_attr>"="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
                     }
                     #!
                     break
@@ -94,8 +119,8 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
-                        input(class="form-control form-control-color rounded-0" type="color" name="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                        input(class="form-control form-control-color rounded-0" type="color" "#<name_attr>"="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
                     }
                     #!
                     break
@@ -105,30 +130,32 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
-                        textarea(class="form-control rounded-0" name="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"=""){$"#<value>"}
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                        textarea(class="form-control rounded-0" "#<name_attr>"="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"=""){$"#<htmlvalue>"}
                     }
                     #!
                     break
                 }
                 case "number"
                 {
+                    step_any = ifstr(safe, "step", "")
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
-                        input(class="form-control rounded-0" type="number" name="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                        input(class="form-control rounded-0" type="number" "#<name_attr>"="#<name>" id="#<id>" value="#<value>" "#<step_any>"="any" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
                     }
                     #!
                     break
                 }
                 case "integer"
                 {
+                    oninput = ifstr(safe, "", "oninput")
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
-                        input(class="form-control rounded-0" type="number" name="#<name>" id="#<id>" value="#<value>" step="1" oninput="validInteger(this);" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                        input(class="form-control rounded-0" type="number" "#<name_attr>"="#<name>" id="#<id>" value="#<value>" step="1" "#<oninput>"="validInteger(this);" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
                     }
                     #!
                     break
@@ -143,8 +170,8 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
-                        input(class="form-control rounded-0" type="number" name="#<name>" id="#<id>" value="#<value>" step="#<num_step>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                        input(class="form-control rounded-0" type="number" "#<name_attr>"="#<name>" id="#<id>" value="#<value>" step="#<num_step>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
                     }
                     #!
                     break
@@ -154,7 +181,7 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
                         input(class="form-control rounded-0" type="file" name="#<name>" id="#<id>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
                     }
                     #!
@@ -166,8 +193,8 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        input(class="form-check-input" type="checkbox" name="#<name>" id="#<id>" "#<checked>"="" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
-                        label(class="form-check-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
+                        input(class="form-check-input" type="checkbox" "#<name_attr>"="#<name>" id="#<id>" "#<checked>"="" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                        label(class="form-check-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
                     }
                     #!
                     break
@@ -189,7 +216,7 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
                         fieldset(class="input-group" id="#<id>" "#<disabled>"="")
                         {
                             span(class="input-group-text rounded-0"){$"#<mincaption>"}
@@ -208,6 +235,32 @@ module ":dbr.control"
                     ref values = ifnull(@@(ctrlDef,"&source/values"),list.create())
 
                     if type == "query" { ref values:dbr.list(db,query,@null) }
+
+                    if safe
+                    {
+                        keyfield = @@(ctrlDef,"$source/keyfield")
+                        showfield = @@(ctrlDef,"$source/showfield")
+                        #$
+                        div("#<wrap_attr>"="")
+                        {
+                            label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                            select(class="form-select rounded-0" "#<name_attr>"="#<name>" id="#<id>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                            {
+                                option(value=""){$"#<dbr.control.__esc(@@(ctrlDef,'$source/first_text'))>"}
+                                #!
+                                for i = 0; i < list.count(values)
+                                {
+                                    ref opt = list.obj(values,i)
+                                    selected = ifstr(@@(opt,"$"+keyfield) == value, "selected", "")
+                                    #$ option(value="#<@@(opt,'$'+keyfield)>" "#<selected>"=""){$"#<dbr.control.__esc(@@(opt,'$'+showfield))>"}
+                                    #!
+                                }
+                                #$
+                            }
+                        }
+                        #!
+                        break
+                    }
 
                     new select_def
                     {
@@ -233,7 +286,7 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
                         #!
                         do uie.dbSelect(select_def)
                         #!
@@ -267,7 +320,7 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
                         "input-key"(name="#<name>" id="#<id>" "data-key"="#<keyfield>" "data-search"="#<searchfield>" "data-text"="#<showfield>" "data-source"="#<source>" "data-value"='#<to.json(data)>' columns="#<columns>" colcaptions="#<ccaptions>" "#<ifstr(type!='service','data-source-array','')>"="#<to.json(values)>" required="#<ifstr(is_required,'true','false')>"){$""} //"control-styles"="#<small_style>"
                     }
                     #!
@@ -278,14 +331,16 @@ module ":dbr.control"
                     #$
                     div("#<wrap_attr>"="")
                     {
-                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<caption>"}
-                        input(class="form-control rounded-0" type="text" name="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
+                        label(class="form-label #<ifstr(is_required,'fw-bold','')>" "for"="#<id>"){$"#<htmlcaption>"}
+                        input(class="form-control rounded-0" type="text" "#<name_attr>"="#<name>" id="#<id>" value="#<value>" "#<required>"="" "#<readonly>"="" "#<disabled>"="")
                     }
                     #!
                     break
                 }
             }
         }
+
+        if no_script { return 1 }
 
         #$
         script(type="text/javascript")
@@ -295,5 +350,16 @@ module ":dbr.control"
             }
         '}
         #!
+    }
+
+    function GenerateHtml(&db,&controls)
+    {
+        ref parameters = record.create()
+
+        if isset("@control_params"){ ref parameters:@control_params }
+        else if isset("@crud_context"){ ref parameters:@("&parameters") }
+        else if isset("@http_context"){ ref parameters:@@(@http_context,"&request/get") }
+        
+        do GenerateHtmlEx(db, controls, parameters, @null)
     }
 }
