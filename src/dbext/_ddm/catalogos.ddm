@@ -11,6 +11,7 @@
 model "dbext: catálogos"
 {
 	#include "dbext.ddm"
+	#include "dbext/_ddm/piezas.ddm"
 
 	element "dbext.pais" of "pais" title "País"
 	{
@@ -104,10 +105,9 @@ model "dbext: catálogos"
 		operation "save" none
 	}
 
-	element "dbext.divisa" of "divisa" title "Divisa o moneda"
+	element "dbext.divisa" of "divisa" : "dbext.catalogo_base" title "Divisa o moneda"
 	{
 		note "Divisa (moneda): código (automático con la máscara de la variable FXCA058 si se deja vacío), descripción, tipo de cambio y número de decimales. La lista oculta las dadas de baja y busca por código exacto o parte de la descripción. create, update y delete cambian datos (si la divisa ya se usó, la base rechaza el borrado)."
-		key "codigo"
 		expose "codigo, descripcion, tcambio, decimales"
 		folio "codigo" mask "FXCA058" optional
 		order "codigo"
@@ -126,7 +126,6 @@ model "dbext: catálogos"
 			require "descripcion" message "Indique la descripción de la divisa."
 		}
 		operation "delete" action "XB103"
-		operation "save" none
 	}
 
 	element "dbext.tipo_documento" of "cdocumentos" title "Tipo de documento comercial"

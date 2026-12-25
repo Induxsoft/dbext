@@ -1,0 +1,38 @@
+#include "ddm.dkh"
+#include "element.dkh"
+// Piezas comunes del DDM de V12 (abstractos), para heredar: element "<pack>.<x>" of "<tabla>" : "dbext.catalogo_base".
+// Rama mercurio (tarea 20261224-1923-mercurio-ddm-patrones). Viven en dbext porque dbext siempre está instalado
+// (superpaquete core): heredarlas no obliga a instalar otro paquete. Archivo ligero a propósito (sin entidades ni
+// elementos concretos), para que incluirlo no cueste tiempo de carga: #include "dbext/_ddm/piezas.ddm" dentro de model.
+// Las pantallas (vistas comunes) y los agentes pueden reconocer la pieza por el ancestro del elemento.
+// Catálogo de piezas: v12_qa/docs/guia-ddm-mercurio.md §12.
+model "dbext: piezas comunes"
+{
+	// Catálogo con código: el código es la clave de negocio (índice único) y no se usa save (V12 separa alta y cambio).
+	// El autocódigo (folio "codigo" mask "FXCA0xx" optional), el orden, las operaciones con su action, los require y el
+	// borrado los declara cada catálogo: cambian de uno a otro.
+	abstract element "dbext.catalogo_base" title "Catálogo con código (pieza común)"
+	{
+		note "Pieza común de V12 para heredar: catálogo cuya clave de negocio es el código (índice único) y que se edita con create, update y delete (sin save). Cada catálogo declara su autocódigo, orden, privilegios y reglas."
+		key "codigo"
+		operation "save" none
+	}
+
+	// Domicilio 1 a 1 (columna domicilio1 → tabla domicilio de dbext) con su ciudad: se guarda y se borra con el
+	// registro. La entidad que lo herede debe tener domicilio1 con ref a domicilio, y el modelo, las entidades domicilio
+	// y ciudad (las trae dbext/_ddm/dbext.ddm o el _install del paquete).
+	abstract element "dbext.domicilio_base" title "Con domicilio (pieza común)"
+	{
+		note "Pieza común de V12 para heredar: el registro lleva un domicilio (código postal, colonia, dirección, notas, teléfonos y ciudad por su código) que se guarda y se borra con él."
+		//: title "Domicilio" note "Domicilio con su ciudad: código postal, colonia, dirección, notas y teléfonos; se guarda y se borra con el registro."
+		part @"domicilio1" as "domicilio"
+		{
+			expose "codpos, colonia, direccion, notas, telefonos, ciudad"
+			//: title "Ciudad" note "Ciudad del domicilio, por su código."
+			@"iciudad" as "ciudad" : "codigo, nombre"
+			{
+				key "codigo"
+			}
+		}
+	}
+}
