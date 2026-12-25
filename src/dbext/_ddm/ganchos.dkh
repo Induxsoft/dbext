@@ -1,0 +1,48 @@
+#include "dkli.dkh"
+#!
+/*
+	Plomería común de los ganchos (adaptadores) del DDM de V12. Rama mercurio (tarea 20261224-1923-mercurio-ddm-patrones).
+	Vive en dbext porque dbext siempre está instalado (superpaquete core): incluirla no obliga a instalar otro paquete.
+	Se incluye desde la raíz, al principio del .dkh del paquete: #include "dbext/_ddm/ganchos.dkh" (incluirla dos veces en
+	una misma ejecución no da error). Solo traduce datos del motor; no lee la petición web ni la base, no confirma ni
+	revierte, no dispara eventos. Requiere functions.dkh (lo incluye todo entry-point).
+	Antes estaba copiada en cada paquete como <pack>.ddm.__id, __fecha, __num y __rechazo (guía DDM Mercurio §6, PLOMERÍA).
+*/
+module "Plomería común de los ganchos del DDM:"
+{
+	// Identidad (sys_pk) de la referencia «nombre» de un registro del motor (ctx.doc, ctx.previous o un renglón):
+	// __fk si el motor ya la resolvió (lo que llegó por clave); si no, sys_pk (lo leído). 0 si no hay referencia.
+	dbext.ddm.ref_id::&r, nombre
+	{
+		id = @@(r, "#" + nombre + "/__fk")
+		if id <= 0 { id = @@(r, "#" + nombre + "/sys_pk") }
+		return id
+	}
+
+	// Una fecha del registro como texto aaaa-mm-dd ("" si no hay): lo que esperan las funciones de hoy
+	dbext.ddm.fecha::&r, nombre
+	{
+		f = trim(@@(r, "$" + nombre))
+		if length(f) > 10 { f = substring(f, 0, 10) }
+		return f
+	}
+
+	// Un número de la entrada, o «omision» si no llegó o llegó vacío
+	dbext.ddm.num::&inp, nombre, omision
+	{
+		if not(field.exist(inp, nombre)) { return omision }
+		if trim(@@(inp, "$" + nombre)) == "" { return omision }
+		return @@(inp, "#" + nombre)
+	}
+
+	// Dentro del bloque exception de un codeblock que llamó a una función de hoy: relanza su rechazo con 409 y el
+	// texto tal cual (last_error trae el código de hoy delante, «{500} texto»: se deja solo el texto)
+	dbext.ddm.relanzar::
+	{
+		msg = last_error()
+		do pop_exception()
+		p = findstr(msg, "} ")
+		if substring(msg, 0, 1) == "{" && p > 0 { msg = substring(msg, p + 2, length(msg) - p - 2) }
+		do rise_error(409, msg)
+	}
+}
