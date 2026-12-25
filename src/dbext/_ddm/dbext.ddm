@@ -3,12 +3,14 @@
 // Utilidades generales (dbext), nivel 2 de _ddm/ (guía DDM Mercurio §1): lo común del paquete base de V12. Las entidades
 // que instala (_install/ddm/dbext.ddm: usuarios, grupos, perfiles, variables, folios, divisas, domicilios, notificaciones…)
 // y los buscadores dbext.sel_* que pueden incluir los demás paquetes (#include "dbext/_ddm/dbext.ddm"). No se instala.
-// Sin constantes.ddm: los únicos estados son textos (snd_scheduled_notif.status: pending, sent, failed, cancelled) y el
-// motor solo tiene enum numérico; cdocumentos y host_site_type son catálogos (EnumModel) que se leen de la base.
+// constantes.ddm: las constantes comunes de V12 (cDocumento, estados de documento, forma de pago, tipos de categoría y de
+// producto…), que comparten varios paquetes y viven aquí porque dbext siempre está instalado (tarea 20261224-1923).
+// Los estados de snd_scheduled_notif son textos (pending, sent, failed, cancelled).
 // Requiere dkl-ddm 1.10.0. Rama mercurio (tarea 20261224-1922): no se publica todavía.
 model "dbext"
 {
 	#include "../_install/ddm/dbext.ddm"
+	#include "constantes.ddm"
 
 	// ---- Buscadores (input-key, Lookup y lookup de un param). Solo consulta, sin borrados lógicos ----
 

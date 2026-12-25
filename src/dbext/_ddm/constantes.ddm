@@ -1,0 +1,120 @@
+#include "ddm.dkh"
+#include "element.dkh"
+// Constantes comunes de V12 como enum de DDM (dkl-ddm 1.10; guía DDM Mercurio §4). Rama mercurio (tarea
+// 20261224-1923-mercurio-ddm-patrones). Viven en dbext porque dbext es del superpaquete core (siempre instalado): un
+// paquete que las incluye no obliga a instalar ningún otro. Solo constantes de catálogos que comparten dos o más
+// paquetes, con los valores de sus initial_data/*.csv y de las globales de hoy (_lib/config.dk de cada paquete).
+// Se incluyen desde la raíz: #include "dbext/_ddm/constantes.ddm" (dentro de model { }). Lo propio de un paquete se
+// queda en su _ddm/constantes.ddm. Incluirlo dos veces en un mismo modelo no da error.
+model "dbext: constantes comunes"
+{
+	// cdocumentos (dbext/_install/initial_data/cdocumentos.csv; lo instalan también ventas, compras, cxc, cxp,
+	// efectivo y vendesk con los mismos valores). Tipo de documento: columna documento de venta, compra, dcxc, dcxp…
+	enum "cDocumento"
+	{
+		@"Cotizacion":1
+		@"Pedido":2
+		@"Remision":3
+		@"Factura":4
+		@"NotaCredito":5
+		@"Ticket":6
+		@"Gasto":7
+		@"NotaCargo":17
+		@"Pagare":18
+		@"Recibo":19
+		@"Ingreso":33
+		@"Egreso":34
+		@"Deposito":65
+		@"Cheque":66
+		@"Retiro":67
+		@"Spei":68
+		@"TransferenciaInterbancaria":69
+		@"Requisicion":70
+		@"Contrarrecibo":80
+	}
+	// cstatusadministrativos (ventas, compras y cxp): columna statusadministrativo de venta y compra
+	enum "cStatusAdministrativo"
+	{
+		@"NoAplica":0
+		@"Abierto":1
+		@"Cerrado":2
+		@"Procesado":3
+		@"Cancelado":99
+	}
+	// cformaspago (ventas, compras y cxp): columna formapago de venta y compra. El carrito de ecommerce tiene la suya
+	// (cFormaPagoCarrito, otros valores)
+	enum "cFormaPago"
+	{
+		@"NoAplica":0
+		@"Contado":1
+		@"Credito":2
+		@"Financiado":3
+		@"Consignado":4
+	}
+	// cstatusentrega (ventas y compras): columna statusentrega. No hay 2
+	enum "cStatusEntrega"
+	{
+		@"NoAplica":0
+		@"PorEntregar":1
+		@"Entregado":3
+	}
+	// cstatusfacturacion (ventas y compras): columna statusfacturacion
+	enum "cStatusFacturacion"
+	{
+		@"NoAplica":0
+		@"PorFacturar":1
+		@"ParcialmenteFacturado":2
+		@"Facturado":3
+	}
+	// cstatusfinancieros (ventas y compras): columna statusfinanciero
+	enum "cStatusFinanciero"
+	{
+		@"NoAplica":0
+		@"ConAdeudo":1
+		@"Saldado":2
+		@"Consignado":3
+	}
+	// aplcxc.destino y aplcxp.destino (config.dk de cxc y cxp: @CXC_DESTINO_APLICACION_*): a qué concepto del cargo va
+	// una aplicación
+	enum "cDestinoAplicacion"
+	{
+		@"InteresesFinancieros":1
+		@"InteresesMoratorios":2
+		@"Bonificaciones":3
+		@"Pagos":4
+	}
+	// ctiposcategorias (catbas, compras, cxc, cxp, efectivo, inventario y ventas): columna categoria.tipo. El 30 es la
+	// transferencia entre cuentas de efectivo («Transferencias bancarias»; inventario no lo instala)
+	enum "cTipoCategoria"
+	{
+		@"Ingreso":1
+		@"Egreso":2
+		@"Inventario":3
+		@"Transferencia":30
+	}
+	// cclaseproducto (prodserv, catbas, compras, inventario, mpi, orgcat y alibeb): columnas producto.iclase y
+	// linea.clase (config.dk de prodserv: @cls*)
+	enum "cClaseProducto"
+	{
+		@"MateriaPrima":1
+		@"Receta":2
+		@"Servicio":3
+		@"Articulo":4
+		@"Ensamble":5
+		@"Manufactura":6
+		@"Trabajo":7
+		@"Arrendamiento":8
+		@"CostoIndirecto":9
+		@"MaquinariaEquipo":33
+		@"RecursoHumano":34
+		@"EquipoTransporte":35
+		@"Baja":999
+	}
+	// ctipoproducto (prodserv, inventario, compras, mpi, orgcat y alibeb): columna producto.itipo. Solo el 2 mueve
+	// inventario (D30)
+	enum "cTipoProducto"
+	{
+		@"NoInventariable":1
+		@"Inventariable":2
+	}
+}
