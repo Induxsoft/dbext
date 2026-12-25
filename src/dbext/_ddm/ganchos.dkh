@@ -4,8 +4,8 @@
 	Plomería común de los ganchos (adaptadores) del DDM de V12. Rama mercurio (tarea 20261224-1923-mercurio-ddm-patrones).
 	Vive en dbext porque dbext siempre está instalado (superpaquete core): incluirla no obliga a instalar otro paquete.
 	Se incluye desde la raíz, al principio del .dkh del paquete: #include "dbext/_ddm/ganchos.dkh" (incluirla dos veces en
-	una misma ejecución no da error). Solo traduce datos del motor; no lee la petición web ni la base, no confirma ni
-	revierte, no dispara eventos. Requiere functions.dkh (lo incluye todo entry-point).
+	una misma ejecución no da error). Solo traduce datos del motor; no lee la petición web ni la base (salvo
+	dbext.ddm.sin_dependientes, que solo cuenta), no confirma ni revierte, no dispara eventos. Requiere functions.dkh (lo incluye todo entry-point).
 	Antes estaba copiada en cada paquete como <pack>.ddm.__id, __fecha, __num y __rechazo (guía DDM Mercurio §6, PLOMERÍA).
 */
 module "Plomería común de los ganchos del DDM:"
@@ -33,6 +33,35 @@ module "Plomería común de los ganchos del DDM:"
 		if not(field.exist(inp, nombre)) { return omision }
 		if trim(@@(inp, "$" + nombre)) == "" { return omision }
 		return @@(inp, "#" + nombre)
+	}
+
+	// Baja con dependientes (D114): antes del borrado físico, cuenta lo que apunta a ese registro por una llave foránea
+	// de la base (MySQL, information_schema) y, si hay algo, rechaza con 409 y un mensaje que dice qué lo usa. Así la baja
+	// se rechaza entera y nada queda a medias (hoy la pantalla, en lugar de rechazar, lo marca borrado con ~sys_pk).
+	// «que» es lo que se da de baja («el cliente CF06»). Sin llaves foráneas no detiene nada: el borrado sigue.
+	dbext.ddm.sin_dependientes::&db, tabla, id, que
+	{
+		new p
+		{
+			@"t": tolower(tabla)
+			@"id": id
+		}
+		ref fk = dbr.table(db, "SELECT LOWER(table_name), column_name FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND LOWER(referenced_table_name) = @t AND referenced_column_name = 'sys_pk' ORDER BY 1, 2", p)
+		new nombres {$$ "venta": "ventas", "dcxc": "movimientos de cuentas por cobrar", "compra": "compras", "dcxp": "movimientos de cuentas por pagar", "producto": "productos", "movcuenta": "movimientos de bancos", "ut_gasto": "gastos", "porteador": "porteadores", "precioventa": "listas de precios", "cxc_contacto_cobranza": "contactos de cobranza", "rr_plan": "planes de RecuRent", "usrcli": "usuarios del cliente", "cliente_grupoclientes_": "grupos de clientes", "cliente_final": "clientes finales", "ecomm_cart": "carritos de la tienda", "clientsecret": "secretos del cliente" $$}
+		usos = ""
+		for i = 0; i < table.rows(fk)
+		{
+			t = cell.str(fk, i, 0)
+			n = dbr.num(db, "SELECT COUNT(*) FROM `" + t + "` WHERE `" + cell.str(fk, i, 1) + "` = @id", p)
+			if n > 0
+			{
+				nt = t
+				if field.exist(nombres, t) { nt = @@(nombres, "$" + t) }
+				usos = usos + ifstr(usos == "", "", ", ") + nt + " (" + str(n) + ")"
+			}
+		}
+		if usos != "" { do rise_error(409, "No se puede eliminar " + que + ": lo usan otros registros: " + usos + ". No se modificó nada.") }
+		return 1
 	}
 
 	// Dentro del bloque exception de un codeblock que llamó a una función de hoy: relanza su rechazo con 409 y el
