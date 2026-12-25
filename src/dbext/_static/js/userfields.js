@@ -69,6 +69,8 @@
 			const al = () => sincroniza(seccion);
 			seccion.addEventListener('input', al);
 			seccion.addEventListener('change', al);
+			// Un formulario que bloquea Enter (producto) no debe impedir el salto de línea en un texto largo
+			seccion.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'TEXTAREA') e.stopPropagation(); });
 			const form = seccion.closest('form');
 			if (form) {
 				// por si otro código puso un valor sin avisar; formdata ocurre en todo envío

@@ -1,0 +1,11 @@
+#include "dkli.dkh"
+#!
+module "controller"
+{
+    // Vista previa: la pide el editor con un POST a un iframe (./?var=…&_view=preview&_redirect=disabled)
+    if @@(@http_context,"$request/get/_view") == "preview"
+    {
+        @form_view = "preview.dk"
+        point @create to uf_previa
+    }
+}

@@ -1,0 +1,109 @@
+#include "dkli.dkh"
+#!
+// Editor de campos adicionales (D118): /!/dbext/userfields/?var=<elemento>.userfields. Lee y guarda la variable con lo
+// mismo que la pantalla de variables (globalvar) y pide sus privilegios: XB40 para ver y XB41 para guardar.
+module "Editor de campos adicionales"
+{
+    #include "../globalvar/model.dk"
+    #include "dbr.userfields.dkl"
+
+    uf_catch::&db
+    {
+        do errordet(@false)
+        code = last_error_code()
+        error = last_error()
+        if dbr.in_transaction(db) { do dbr.rollback(db) }
+        do dbr.apps.action.log()
+        do rise_error(code,error)
+    }
+
+    // Elemento del parámetro var
+    uf_elemento::&params
+    {
+        v = trim(@@(params,"$var"))
+        n = length(v) - length(".userfields")
+        if n < 1 { do rise_error(404,"Indique la variable de campos adicionales, por ejemplo ventas.venta.userfields") }
+        if substring(v,n,length(v)-n) != ".userfields" { do rise_error(404,"'" + v + "' no es una variable de campos adicionales") }
+        return substring(v,0,n)
+    }
+
+    uf_variable::&db,&params
+    {
+        new p { @"varname": uf_elemento(params) + ".userfields" }
+        ref r = dbr.rec(db,"SELECT sys_pk, IFNULL(sys_recver,0) sys_recver, varname, IFNULL(varcaption,'') varcaption, IFNULL(varvalue,'') varvalue FROM globalvar WHERE varname = @varname",p)
+        if isnull(r) { do rise_error(404,"No existe la variable '" + @@(p,"$varname") + "'. La crea el paquete al instalarse: actualícelo.") }
+        return r
+    }
+
+    uf_leer::&db,&params
+    {
+        do dbr.apps.action.grant("XB40")
+        ref v = uf_variable(db,params)
+        new r
+        {
+            @"var": @@(v,"$varname")
+            @"titulo": ifstr(@@(v,"$varcaption") == "","Campos adicionales",@@(v,"$varcaption"))
+            @"sys_recver": @@(v,"#sys_recver")
+            @"config": @@(v,"$varvalue")
+            @"error": @@(dbr.userfields.config(@@(v,"$varvalue")),"$error")
+        }
+        return r
+
+        exception { do uf_catch(db) }
+    }
+
+    // data: {config: texto JSON ("" si no quedan campos), sys_recver}
+    uf_guardar::&db,&params,&data
+    {
+        do dbr.apps.action.pre("XB41")
+        config = trim(dbr.userfields.json_text(data,"config"))
+        error = @@(dbr.userfields.config(config),"$error")
+        if error != "" { do rise_error(422,"No se guardó: " + error + ".") }
+
+        do dbr.begin(db)
+        ref v = uf_variable(db,params)
+        new uno
+        {
+            @"sys_pk": @@(v,"#sys_pk")
+            @"sys_recver": @@(data,"#sys_recver")
+            @"varvalue": config
+        }
+        ref l = list.create()
+        do list.add(l,uno)
+        new d { @"vars*": l }
+        ref result = globalvar_create(db,params,d)
+        do dbr.apps.action.pos(result)
+        do dbr.commit(db)
+        do dbr.apps.action.ext(result)
+
+        new r
+        {
+            @"sys_recver": @@(list.obj(result,0),"#sys_recver")
+            @"config": config
+        }
+        return r
+
+        exception { do uf_catch(db) }
+    }
+
+    // Vista previa de una configuración sin guardar. Pide el privilegio de guardar porque una lista puede traer una consulta
+    uf_previa::&db,&params,&data
+    {
+        do dbr.apps.action.grant("XB41")
+        new r
+        {
+            @"elemento": uf_elemento(params)
+            @"config": @@(data,"$config")
+        }
+        return r
+
+        exception { do uf_catch(db) }
+    }
+
+    @use_transaction = @false
+    ref @read = @null
+    ref @update = @null
+    ref @delete = @null
+    point @list to uf_leer
+    point @create to uf_guardar
+}

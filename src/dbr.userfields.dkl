@@ -285,7 +285,8 @@ module "Campos adicionales:dbr.userfields"
 		return list.count(@@(dbr.userfields.def(db, elemento), "&fields")) > 0
 	}
 
-	// Opciones de una lista, [{id, text}] como textos. La consulta (type query) se ejecuta una vez por petición
+	// Opciones de una lista, [{id, text}] como textos. La consulta (type query) se ejecuta una vez por petición. Si falla no
+	// detiene nada: sin opciones y con f.options_error
 	__options::&db, &f
 	{
 		if field.exist(f, "options") { return @@(f, "&options") }
@@ -301,7 +302,23 @@ module "Campos adicionales:dbr.userfields"
 			do list.add(out, o)
 		}
 		ref vs = @null
-		if @@(s, "$type") == "query" { ref vs = dbr.list(db, @@(s, "$query"), @null) }
+		if @@(s, "$type") == "query"
+		{
+			codeblock
+			{
+				ref vs = dbr.list(db, @@(s, "$query"), @null)
+				exception
+				{
+					do pop_exception()
+					ref vs = @null
+				}
+			}
+			if isnull(vs)
+			{
+				ref vs = list.create()
+				f<"options_error">: 1
+			}
+		}
 		else { ref vs = @@(s, "&values") }
 		for i = 0; i < list.count(vs)
 		{
@@ -447,6 +464,7 @@ module "Campos adicionales:dbr.userfields"
 					}
 					if not(hay)
 					{
+						if @@(f, "#options_error") { do dbr.userfields.__bad("No se pudo revisar '" + caption + "': falló la consulta de su lista") }
 						do dbr.userfields.__bad("'" + s + "' no es una opción de '" + caption + "'")
 					}
 					if txt != s { d<"text">: txt }
@@ -593,7 +611,12 @@ module "Campos adicionales:dbr.userfields"
 			{
 				if not(isnull(field.obj(nuevo, k))) { out<k + "*">: field.obj(nuevo, k) }
 			}
-			if @@(f, "#required") && not(field.exist(out, k)) { faltan = faltan + ifstr(faltan == "", "", ", ") + "'" + @@(f, "$caption") + "'" }
+			if @@(f, "#required") && not(field.exist(out, k))
+			{
+				// Una lista cuya consulta falla no se puede capturar: no se exige
+				if @@(f, "$control") == "select" { do dbr.userfields.__options(db, f) }
+				if not(@@(f, "#options_error")) { faltan = faltan + ifstr(faltan == "", "", ", ") + "'" + @@(f, "$caption") + "'" }
+			}
 		}
 		if faltan != "" { do dbr.userfields.__bad("Falta capturar " + faltan) }
 		if list.count(list.create_from_fields(out)) == 0 { return "" }
@@ -640,8 +663,8 @@ module "Campos adicionales:dbr.userfields"
 
 	// ---------------------------------------------------------------- pantalla
 
-	// Aviso de configuración inválida, solo a quien puede editar variables (XB41, la que pide la pantalla de variables al guardar)
-	__notice::&db, elemento, error
+	// Aviso a quien puede editar variables (XB41, la que pide la pantalla de variables al guardar); a los demás, nada
+	__notice::&db, elemento, msg
 	{
 		puede = 0
 		codeblock
@@ -654,7 +677,6 @@ module "Campos adicionales:dbr.userfields"
 			}
 		}
 		if not(puede) { return 0 }
-		msg = "Los campos adicionales no se muestran porque su configuración no es válida: " + error + "."
 		#$
 		div(class="alert alert-warning rounded-0 py-1 px-2 my-1 small" role="alert")
 		{
@@ -673,9 +695,21 @@ module "Campos adicionales:dbr.userfields"
 	section::&db, elemento, actual, editable
 	{
 		ref d = dbr.userfields.def(db, elemento)
-		if @@(d, "$error") != "" { return dbr.userfields.__notice(db, elemento, @@(d, "$error")) }
+		if @@(d, "$error") != "" { return dbr.userfields.__notice(db, elemento, "Los campos adicionales no se muestran porque su configuración no es válida: " + @@(d, "$error") + ".") }
 		ref fs = @@(d, "&fields")
 		if list.count(fs) == 0 { return 0 }
+
+		// Una consulta que falla no detiene la pantalla: su lista solo ofrece lo guardado, no se exige, y se avisa
+		fallas = ""
+		for i = 0; i < list.count(fs)
+		{
+			ref f = list.obj(fs, i)
+			if @@(f, "$control") == "select"
+			{
+				do dbr.userfields.__options(db, f)
+				if @@(f, "#options_error") { fallas = fallas + ifstr(fallas == "", "", ", ") + "'" + @@(f, "$caption") + "'" }
+			}
+		}
 
 		alta = trim(actual) == ""
 		ref act = record.create()
@@ -704,7 +738,7 @@ module "Campos adicionales:dbr.userfields"
 				@"caption": @@(f, "$caption")
 				@"control": control
 				@"value": ""
-				@"required": if(editable && control != "bool", @@(f, "#required"), 0)
+				@"required": if(editable && control != "bool" && not(@@(f, "#options_error")), @@(f, "#required"), 0)
 			}
 			value = ""
 			txt = ""
@@ -794,6 +828,7 @@ module "Campos adicionales:dbr.userfields"
 			}
 			if editable
 			{
+				if fallas != "" { do dbr.userfields.__notice(db, elemento, "No se pudieron leer las opciones de " + fallas + ": falló su consulta. Lo guardado se conserva.") }
 				#$ input(type="hidden" name="sys_user_fields" value="" "data-uf-target"="" "data-uf-new"="#<if(alta,1,0)>" "data-uf-saved"="#<to.json(saved)>")
 				#!
 			}
