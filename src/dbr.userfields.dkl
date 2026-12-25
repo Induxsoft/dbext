@@ -92,6 +92,29 @@ module "Campos adicionales:dbr.userfields"
 		return dbr.userfields.__starts(to.json(o), "[")
 	}
 
+	// El valor de r.k como texto, para comparar: de la forma completa ({value, …}) o de la corta; "" si no hay
+	__vtxt::&r, k
+	{
+		switch dbr.userfields.__kind(r, k)
+		{
+			case 1 { return field.str(r, k) }
+			case 2 { return str(field.num(r, k)) }
+			case 3 { return to.json(field.obj(r, k)) }
+			case 4 { return to.json(field.obj(r, k)) }
+		}
+		return ""
+	}
+
+	__vin::&r, k
+	{
+		if dbr.userfields.__kind(r, k) == 3
+		{
+			ref o = field.obj(r, k)
+			if dbr.userfields.__isrecord(o) { return dbr.userfields.__vtxt(o, "value") }
+		}
+		return dbr.userfields.__vtxt(r, k)
+	}
+
 	// Copia un campo de un registro a otro con su tipo
 	__copy::&src, k, &dst
 	{
@@ -588,6 +611,12 @@ module "Campos adicionales:dbr.userfields"
 				nuevo<k + "*">: v
 			}
 			else if not(field.exist(act, k)) { do dbr.userfields.__bad("El campo adicional '" + k + "' no existe en " + elemento) }
+			else if dbr.userfields.__vin(ent, k) != dbr.userfields.__vin(act, k)
+			{
+				// Retirado de la configuración: lo guardado se conserva tal cual. Mandarlo igual es válido (quien reenvía todo);
+				// un valor distinto o vacío se rechaza, para que no se pierda en silencio
+				do dbr.userfields.__bad("El campo adicional '" + k + "' ya no está en la configuración de " + elemento + ": lo guardado se conserva y no se puede cambiar")
+			}
 		}
 
 		// Lo guardado conserva su orden; lo nuevo va después, en el de la configuración
