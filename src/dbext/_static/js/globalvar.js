@@ -251,6 +251,23 @@ var globalvar =
                 }, varValue);
                 break;
             }
+            case "userfields":
+            {
+                // Campos adicionales (D118): se editan en su propia pantalla
+                const def = this.getJsonDef(varValue);
+                const count = (Array.isArray(def?.fields) ? def.fields.length : 0);
+                let text = (count == 1 ? '1 campo' : count + ' campos');
+                if (count == 0) text = 'Sin campos';
+                if (varValue.trim() != '' && !Array.isArray(def?.fields)) text = 'Configuración no válida';
+
+                control = main.createFullElement('div', { class:'d-flex align-items-center gap-2' });
+                control.appendChild(main.createFullElement('a', {
+                    href:'/!/dbext/userfields/?var=' + encodeURIComponent(varData.varname),
+                    class:'btn btn-sm btn-light border'
+                }, 'Configurar campos'));
+                control.appendChild(main.createFullElement('small', { class:'text-secondary' }, text));
+                break;
+            }
             case "button":
             {
                 const caption = varData.caption;

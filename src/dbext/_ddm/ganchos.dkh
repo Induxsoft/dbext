@@ -5,11 +5,14 @@
 	Vive en dbext porque dbext siempre está instalado (superpaquete core): incluirla no obliga a instalar otro paquete.
 	Se incluye desde la raíz, al principio del .dkh del paquete: #include "dbext/_ddm/ganchos.dkh" (incluirla dos veces en
 	una misma ejecución no da error). Solo traduce datos del motor; no lee la petición web ni la base (salvo
-	dbext.ddm.sin_dependientes, que solo cuenta), no confirma ni revierte, no dispara eventos. Requiere functions.dkh (lo incluye todo entry-point).
+	dbext.ddm.sin_dependientes, que solo cuenta, y dbext.ddm.userfields, que lee la variable de configuración), no confirma ni revierte, no dispara eventos. Requiere functions.dkh (lo incluye todo entry-point).
 	Antes estaba copiada en cada paquete como <pack>.ddm.__id, __fecha, __num y __rechazo (guía DDM Mercurio §6, PLOMERÍA).
 */
 module "Plomería común de los ganchos del DDM:"
 {
+	// Campos adicionales (dbext.ddm.userfields)
+	#include "dbr.userfields.dkl"
+
 	// Identidad (sys_pk) de la referencia «nombre» de un registro del motor (ctx.doc, ctx.previous o un renglón):
 	// __fk si el motor ya la resolvió (lo que llegó por clave); si no, sys_pk (lo leído). 0 si no hay referencia.
 	dbext.ddm.ref_id::&r, nombre
@@ -73,5 +76,26 @@ module "Plomería común de los ganchos del DDM:"
 		p = findstr(msg, "} ")
 		if substring(msg, 0, 1) == "{" && p > 0 { msg = substring(msg, p + 2, length(msg) - p - 2) }
 		do rise_error(409, msg)
+	}
+
+	// Campos adicionales (D118): gancho init de create y update de un elemento que declara @"sys_user_fields" json. Une lo
+	// que llegó (forma corta o completa, objeto o texto) con lo guardado y pone en ctx.doc lo que el motor escribe. Puede ir
+	// junto a otro: «init do <el de siempre>» y «init do dbext.ddm.userfields» (el motor los corre en orden).
+	// La configuración es la variable <elemento>.userfields. El motor da a sys_user_fields por protegida (columna sys_*): no la
+	// toma de la entrada, así que lo que llegó se lee de ctx.eventdata.input; ctx.doc trae lo guardado (nada en un alta) y
+	// ctx.previous también (nulo en un alta). Si no llega, o llega vacía, queda lo guardado. Requiere dbr.vars.dkl.
+	dbext.ddm.userfields::&ctx
+	{
+		ref inp = @@(ctx, "&eventdata/input")
+		if isnull(inp) { return 1 }
+		if not(field.exist(inp, "sys_user_fields")) { return 1 }
+		actual = ""
+		ref prev = @@(ctx, "&previous")
+		if not(isnull(prev)) { actual = dbr.userfields.json_text(prev, "sys_user_fields") }
+		nuevo = dbr.userfields.merge(@@(ctx, "&database"), @@(ctx, "$event/element"), actual, dbr.userfields.json_text(inp, "sys_user_fields"))
+		ref doc = @@(ctx, "&doc")
+		if trim(nuevo) == "" { doc<"sys_user_fields*">: @null }
+		else { doc<"sys_user_fields*">: from.json(nuevo) }
+		return 1
 	}
 }

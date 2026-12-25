@@ -1,0 +1,48 @@
+#include "dkli.dkh"
+#!
+module "preview.dk"
+{
+    #include "functions.dkh"
+    #include "serialize.dkh"
+    #include "dbr.dkh"
+    #include "dbr.vars.dkl"
+    #include "dbr.userfields.dkl"
+
+    do @context.begin(@crud_context)
+
+    elemento = @("$./elemento")
+    config = @("$./config")
+    error = @("$error/message")
+    if error == "" { error = @@(dbr.userfields.config(config),"$error") }
+
+    #$
+    div(class="container-fluid p-2" id="view")
+    {
+        #!
+        if error != ""
+        {
+            #$ div(class="alert alert-warning rounded-0 py-1 px-2 small" role="alert"){"#<error>"}
+            #!
+        }
+        else
+        {
+            do dbr.userfields.preview(@("&database"),elemento,config)
+            #$
+            form(onsubmit="return false;" autocomplete="off")
+            {
+                #!
+                hay = dbr.userfields.section(@("&database"),elemento,"",1)
+                if not(hay)
+                {
+                    #$ p(class="text-muted small m-0"){$"Sin campos, la pantalla no cambia."}
+                    #!
+                }
+                #$
+            }
+            #!
+        }
+        #$
+    }
+    #!
+    do @context.end()
+}

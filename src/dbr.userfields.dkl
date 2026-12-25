@@ -1,0 +1,876 @@
+#include "dkli.dkh"
+#!
+/*
+	Campos adicionales de V12 (sys_user_fields), D118. Especificación: v12_qa/propuestas/campos-adicionales/ESPEC.md.
+
+	Configuración: variable global <elemento>.userfields (p. ej. ventas.venta.userfields), un JSON {version, fields}.
+	Dato: columna memo sys_user_fields, un JSON {nombre: {label, type, value[, text]}} que se entiende solo.
+
+		dbr.userfields.def(&db, elemento)                       configuración validada {version, fields*, error}
+		dbr.userfields.has(&db, elemento)                       ¿hay campos que pintar?
+		dbr.userfields.section(&db, elemento, actual, editable) pinta la sección «Adicionales» (nada si no hay campos)
+		dbr.userfields.merge(&db, elemento, actual, entrada)    texto JSON a guardar; rise_error(422) si no es válido
+		dbr.userfields.apply(&db, elemento, tabla, id, &data)   para un model.dk: sustituye data.sys_user_fields
+
+	actual y entrada son TEXTO (el JSON), no registros. actual en section: "" en un alta (se proponen los valores
+	iniciales); en un registro que ya existe y no tiene nada guardado, "{}".
+
+	Requiere, incluidos antes: functions.dkh, serialize.dkh, dbr.dkh y dbr.vars.dkl. Para avisar de una configuración
+	inválida, dbr.security.dkl (sin ella no avisa).
+*/
+module "Campos adicionales:dbr.userfields"
+{
+	#include "dbr.controls.dkl"
+
+	@dbr_uf_bad = ""
+	@DBR_UF_MAX_NAME = 40
+	@DBR_UF_JS = "/$/dbext/js/userfields.js?v=1"
+	@DBR_UF_EDITOR = "/!/dbext/userfields/?var="
+
+	// ---------------------------------------------------------------- apoyo
+
+	// Rechazo con código 422; el texto limpio queda en @dbr_uf_bad
+	__bad::msg
+	{
+		@dbr_uf_bad = msg
+		do rise_error(422, msg)
+		return 0
+	}
+
+	// ¿s tiene solo caracteres de «admitidos»?
+	__only::s, admitidos
+	{
+		for i = 0; i < length(s)
+		{
+			// findstr no distingue mayúsculas; findstrex con @true, sí
+			if findstrex(admitidos, substring(s, i, 1), @true) < 0 { return @false }
+		}
+		return @true
+	}
+
+	__starts::s, con
+	{
+		return findstr(s, con) == 0
+	}
+
+	// minúsculas, dígitos y _, empieza con letra, máximo 40
+	__isname::n
+	{
+		if n == "" || length(n) > @DBR_UF_MAX_NAME { return @false }
+		if not(dbr.userfields.__only(substring(n, 0, 1), "abcdefghijklmnopqrstuvwxyz")) { return @false }
+		return dbr.userfields.__only(n, "abcdefghijklmnopqrstuvwxyz0123456789_")
+	}
+
+	// true y false de JSON (un número de DKL se escribiría 1 o 0)
+	__jbool::v
+	{
+		if not(isset("@dbr_uf_bools")) { ref @dbr_uf_bools = from.json("{\"t\":true,\"f\":false}") }
+		if v { return @@(@dbr_uf_bools, "&t") }
+		return @@(@dbr_uf_bools, "&f")
+	}
+
+	// 0 no está, 1 texto, 2 número, 3 objeto o lista, 4 true o false, 5 nulo
+	__kind::&r, k
+	{
+		if not(field.exist(r, k)) { return 0 }
+		if isnull(field.obj(r, k)) { return 5 }
+		t = field.typeof(r, k)
+		if t != 3 { return t }
+		if isanyword(to.json(field.obj(r, k)), "true,false") { return 4 }
+		return 3
+	}
+
+	__isrecord::&o
+	{
+		if isnull(o) { return @false }
+		return dbr.userfields.__starts(to.json(o), "{")
+	}
+
+	__islist::&o
+	{
+		if isnull(o) { return @false }
+		return dbr.userfields.__starts(to.json(o), "[")
+	}
+
+	// El valor de r.k como texto, para comparar: de la forma completa ({value, …}) o de la corta; "" si no hay
+	__vtxt::&r, k
+	{
+		switch dbr.userfields.__kind(r, k)
+		{
+			case 1 { return field.str(r, k) }
+			case 2 { return str(field.num(r, k)) }
+			case 3 { return to.json(field.obj(r, k)) }
+			case 4 { return to.json(field.obj(r, k)) }
+		}
+		return ""
+	}
+
+	__vin::&r, k
+	{
+		if dbr.userfields.__kind(r, k) == 3
+		{
+			ref o = field.obj(r, k)
+			if dbr.userfields.__isrecord(o) { return dbr.userfields.__vtxt(o, "value") }
+		}
+		return dbr.userfields.__vtxt(r, k)
+	}
+
+	// Copia un campo de un registro a otro con su tipo
+	__copy::&src, k, &dst
+	{
+		switch dbr.userfields.__kind(src, k)
+		{
+			case 0 { return 0 }
+			case 1
+			{
+				dst<k>: field.str(src, k)
+				break
+			}
+			case 2
+			{
+				dst<k>: field.num(src, k)
+				break
+			}
+			default
+			{
+				dst<k + "*">: field.obj(src, k)
+				break
+			}
+		}
+		return 1
+	}
+
+	// Registro a partir de su texto JSON; vacío si no hay texto. «que» es lo que se dice si no se entiende
+	__parse::s, que
+	{
+		if trim(s) == "" || trim(s) == "null" { return record.create() }
+		ref o = @null
+		codeblock
+		{
+			ref o = from.json(s)
+			exception
+			{
+				do pop_exception()
+				ref o = @null
+			}
+		}
+		if not(dbr.userfields.__isrecord(o)) { do dbr.userfields.__bad(que) }
+		return o
+	}
+
+	// ---------------------------------------------------------------- configuración
+
+	__type::control
+	{
+		if isanyword(control, "text,textarea,select") { return "text" }
+		if isanyword(control, "integer,decimal,number") { return "number" }
+		if isanyword(control, "bool,date,datetime,time") { return control }
+		return ""
+	}
+
+	// Configuración a partir de su texto. Nunca falla: si no es válida, sin campos y con el motivo en error
+	config::texto
+	{
+		new d { @"version": 1 }
+		d<"error">: ""
+		d<"fields*">: list.create()
+		if trim(texto) == "" { return d }
+		@dbr_uf_bad = ""
+		codeblock
+		{
+			ref c = dbr.userfields.__parse(texto, "no es un JSON válido")
+			if field.exist(c, "version") && @@(c, "#version") != 1 { do dbr.userfields.__bad("la versión " + @@(c, "$version") + " no se conoce") }
+			ref fs = @null
+			if field.exist(c, "fields") { ref fs = @@(c, "&fields") }
+			if not(isnull(fs))
+			{
+				if not(dbr.userfields.__islist(fs)) { do dbr.userfields.__bad("fields debe ser una lista") }
+				ref out = list.create()
+				new vistos {}
+				for i = 0; i < list.count(fs)
+				{
+					ref f = list.obj(fs, i)
+					if not(dbr.userfields.__isrecord(f)) { do dbr.userfields.__bad("el campo " + str(i + 1) + " no es un objeto") }
+					ref x = dbr.userfields.__field(f, i + 1)
+					if field.exist(vistos, @@(x, "$name")) { do dbr.userfields.__bad("el campo '" + @@(x, "$name") + "' está repetido") }
+					vistos<@@(x, "$name")>: 1
+					do list.add(out, x)
+				}
+				d<"fields*">: out
+			}
+			exception
+			{
+				m = @dbr_uf_bad
+				if m == "" { m = last_error() }
+				do pop_exception()
+				d<"error">: m
+				d<"fields*">: list.create()
+			}
+		}
+		return d
+	}
+
+	// Un campo de la configuración, validado y completo
+	__field::&f, n
+	{
+		new x { @"name": @@(f, "$name") }
+		name = @@(x, "$name")
+		if not(dbr.userfields.__isname(name)) { do dbr.userfields.__bad("el nombre del campo " + str(n) + " ('" + name + "') solo admite minúsculas, dígitos y _, empieza con letra y tiene como máximo " + str(@DBR_UF_MAX_NAME) + " caracteres") }
+		caption = trim(field.dstr(f, "caption", ""))
+		if caption == "" { caption = trim(field.dstr(f, "label", "")) }
+		if caption == "" { caption = name }
+		control = tolower(trim(field.dstr(f, "control", "")))
+		if control == "" { control = "text" }
+		type = dbr.userfields.__type(control)
+		if type == "" { do dbr.userfields.__bad("el control '" + control + "' del campo '" + name + "' no se admite") }
+		x<"caption">: caption
+		x<"control">: control
+		x<"type">: type
+		x<"required">: if(parse.bool(field.dstr(f, "required", "")), 1, 0)
+		x<"readonly">: if(parse.bool(field.dstr(f, "readonly", "")), 1, 0)
+		x<"decimals">: -1
+		if control == "decimal"
+		{
+			dec = 2
+			if field.exist(f, "decimals") { dec = trun(parse.num(@@(f, "$decimals"))) }
+			if dec < 0 || dec > 10 { do dbr.userfields.__bad("los decimales del campo '" + name + "' van de 0 a 10") }
+			x<"decimals">: dec
+		}
+		x<"value*">: @null
+		if field.exist(f, "value") { do dbr.userfields.__copy(f, "value", x) }
+		if dbr.userfields.__isrecord(@@(f, "&wrp_attr")) { x<"wrp_attr*">: @@(f, "&wrp_attr") }
+		if control == "select"
+		{
+			ref s = @@(f, "&source")
+			if not(dbr.userfields.__isrecord(s)) { do dbr.userfields.__bad("la lista '" + name + "' no tiene source") }
+			new src
+			{
+				@"type": tolower(trim(field.dstr(s, "type", "list")))
+				@"query": field.dstr(s, "query", "")
+				@"keyfield": field.dstr(s, "keyfield", "id")
+				@"showfield": field.dstr(s, "showfield", "text")
+				@"first_value": field.dstr(s, "first_value", "")
+				@"first_text": field.dstr(s, "first_text", "")
+			}
+			t = @@(src, "$type")
+			if t != "list" && t != "query" { do dbr.userfields.__bad("source.type de la lista '" + name + "' debe ser list o query") }
+			if t == "query" && trim(@@(src, "$query")) == "" { do dbr.userfields.__bad("la lista '" + name + "' no tiene consulta (source.query)") }
+			if t == "list"
+			{
+				ref vs = @@(s, "&values")
+				if not(dbr.userfields.__islist(vs)) { do dbr.userfields.__bad("la lista '" + name + "' no tiene opciones (source.values)") }
+				for i = 0; i < list.count(vs)
+				{
+					ref v = list.obj(vs, i)
+					if not(dbr.userfields.__isrecord(v)) { do dbr.userfields.__bad("la opción " + str(i + 1) + " de la lista '" + name + "' no es un objeto") }
+					if @@(v, "$" + @@(src, "$keyfield")) == "" { do dbr.userfields.__bad("la opción " + str(i + 1) + " de la lista '" + name + "' no tiene valor (" + @@(src, "$keyfield") + ")") }
+				}
+				src<"values*">: vs
+			}
+			x<"source*">: src
+		}
+		return x
+	}
+
+	// Lo ya leído en esta petición, por base de datos: un proceso por lotes puede atender varias
+	__cache::&db
+	{
+		if not(isset("@dbr_uf_cache")) { ref @dbr_uf_cache = record.create() }
+		q = "-"
+		codeblock
+		{
+			q = "q" + md5(dbr.full_qname(db))
+			exception { do pop_exception() }
+		}
+		if not(field.exist(@dbr_uf_cache, q)) { @dbr_uf_cache<q + "*">: record.create() }
+		return @@(@dbr_uf_cache, "&" + q)
+	}
+
+	// Configuración validada de un elemento: {version, fields*, error}. Se lee una vez por petición. Cada campo:
+	// {name, caption, control, type, required, readonly, decimals, value, wrp_attr*, source*}
+	def::&db, elemento
+	{
+		ref c = dbr.userfields.__cache(db)
+		if not(field.exist(c, elemento)) { c<elemento + "*">: dbr.userfields.config(dbr.vars.get(db, elemento + ".userfields")) }
+		return @@(c, "&" + elemento)
+	}
+
+	// Para el editor: usa este texto en lugar de la variable, en lo que queda de la petición (vista previa)
+	preview::&db, elemento, texto
+	{
+		ref c = dbr.userfields.__cache(db)
+		c<elemento + "*">: dbr.userfields.config(texto)
+		return 1
+	}
+
+	has::&db, elemento
+	{
+		return list.count(@@(dbr.userfields.def(db, elemento), "&fields")) > 0
+	}
+
+	// Opciones de una lista, [{id, text}] como textos. La consulta (type query) se ejecuta una vez por petición. Si falla no
+	// detiene nada: sin opciones y con f.options_error
+	__options::&db, &f
+	{
+		if field.exist(f, "options") { return @@(f, "&options") }
+		ref s = @@(f, "&source")
+		ref out = list.create()
+		if @@(s, "$first_value") != ""
+		{
+			new o
+			{
+				@"id": @@(s, "$first_value")
+				@"text": @@(s, "$first_text")
+			}
+			do list.add(out, o)
+		}
+		ref vs = @null
+		if @@(s, "$type") == "query"
+		{
+			codeblock
+			{
+				ref vs = dbr.list(db, @@(s, "$query"), @null)
+				exception
+				{
+					do pop_exception()
+					ref vs = @null
+				}
+			}
+			if isnull(vs)
+			{
+				ref vs = list.create()
+				f<"options_error">: 1
+			}
+		}
+		else { ref vs = @@(s, "&values") }
+		for i = 0; i < list.count(vs)
+		{
+			ref v = list.obj(vs, i)
+			id = @@(v, "$" + @@(s, "$keyfield"))
+			txt = @@(v, "$" + @@(s, "$showfield"))
+			if txt == "" { txt = id }
+			new o
+			{
+				@"id": id
+				@"text": txt
+			}
+			if id != "" { do list.add(out, o) }
+		}
+		f<"options*">: out
+		return out
+	}
+
+	// ---------------------------------------------------------------- valores
+
+	// Dos dígitos de «desde» como número, o -1
+	__two::s, desde
+	{
+		p = substring(s, desde, 2)
+		if length(p) != 2 || not(dbr.userfields.__only(p, "0123456789")) { return 0 - 1 }
+		return val(p)
+	}
+
+	// aaaa-mm-dd de un día que existe
+	__isdate::s
+	{
+		if length(s) != 10 { return @false }
+		if substring(s, 4, 1) != "-" || substring(s, 7, 1) != "-" || not(dbr.userfields.__only(substring(s, 0, 4), "0123456789")) { return @false }
+		y = val(substring(s, 0, 4))
+		m = dbr.userfields.__two(s, 5)
+		d = dbr.userfields.__two(s, 8)
+		if y < 1 || m < 1 || m > 12 || d < 1 { return @false }
+		dias = 31
+		if m == 4 || m == 6 || m == 9 || m == 11 { dias = 30 }
+		if m == 2
+		{
+			dias = 28
+			if y - trun(y / 4) * 4 == 0 && (y - trun(y / 100) * 100 != 0 || y - trun(y / 400) * 400 == 0) { dias = 29 }
+		}
+		return d <= dias
+	}
+
+	// hh:mm u hh:mm:ss como hh:mm (o hh:mm:ss si los segundos no son 0); "" si no es una hora
+	__time::s
+	{
+		if length(s) > 8
+		{
+			if substring(s, 8, 1) == "." { s = substring(s, 0, 8) }
+		}
+		if length(s) != 5 && length(s) != 8 { return "" }
+		h = dbr.userfields.__two(s, 0)
+		m = dbr.userfields.__two(s, 3)
+		if h < 0 || h > 23 || m < 0 || m > 59 || substring(s, 2, 1) != ":" { return "" }
+		if length(s) == 5 { return s }
+		g = dbr.userfields.__two(s, 6)
+		if g < 0 || g > 59 || substring(s, 5, 1) != ":" { return "" }
+		if g == 0 { return substring(s, 0, 5) }
+		return s
+	}
+
+	// ¿s es un número escrito con dígitos, signo y punto?
+	__isnumber::s
+	{
+		if dbr.userfields.__starts(s, "-") || dbr.userfields.__starts(s, "+") { s = substring(s, 1, length(s) - 1) }
+		if length(s) > 28 || not(dbr.userfields.__only(s, "0123456789.")) { return @false }
+		p = findstr(s, ".")
+		if p >= 0
+		{
+			if findstr(substring(s, p + 1, length(s) - p - 1), ".") >= 0 { return @false }
+			if length(s) == 1 { return @false }
+		}
+		return s != ""
+	}
+
+	// Dato de un campo a partir de src.k: {label, type, value[, text]}, o @null si llegó vacío. rise_error si no es válido.
+	// prev es lo guardado de ese campo (o @null): si llega el mismo valor se acepta aunque la configuración haya cambiado (una
+	// opción que ya no está, otro tipo, menos decimales), para que guardar otra cosa del registro no se detenga por él
+	__value::&db, &f, &src, k, &prev
+	{
+		kind = dbr.userfields.__kind(src, k)
+		if kind == 0 || kind == 5 { return @null }
+		caption = @@(f, "$caption")
+		type = @@(f, "$type")
+		if kind == 3 { do dbr.userfields.__bad("'" + caption + "' no acepta una lista ni un objeto como valor") }
+		s = ""
+		if kind != 4 { s = field.str(src, k) }
+		if kind == 1 && trim(s) == "" { return @null }
+
+		new d
+		{
+			@"label": caption
+			@"type": type
+		}
+		if not(isnull(prev))
+		{
+			// un número guardado regresa de la pantalla como texto, para no perder dígitos en JavaScript
+			mismo = to.json(field.obj(src, k)) == to.json(@@(prev, "&value"))
+			if kind == 1 && dbr.userfields.__kind(prev, "value") == 2 { mismo = s == @@(prev, "$value") }
+			if mismo
+			{
+				d<"type">: field.dstr(prev, "type", type)
+				do dbr.userfields.__copy(prev, "value", d)
+				do dbr.userfields.__copy(prev, "text", d)
+				if @@(f, "$control") == "select"
+				{
+					ref ops = dbr.userfields.__options(db, f)
+					for i = 0; i < list.count(ops)
+					{
+						ref o = list.obj(ops, i)
+						if @@(o, "$id") == s
+						{
+							do field.remove(d, "text")
+							if @@(o, "$text") != s { d<"text">: @@(o, "$text") }
+						}
+					}
+				}
+				return d
+			}
+		}
+		switch type
+		{
+			case "text"
+			{
+				if kind == 4 { do dbr.userfields.__bad("'" + caption + "' debe ser un texto") }
+				d<"value">: s
+				if @@(f, "$control") == "select"
+				{
+					ref ops = dbr.userfields.__options(db, f)
+					hay = @false
+					for i = 0; i < list.count(ops)
+					{
+						ref o = list.obj(ops, i)
+						if not(hay) && @@(o, "$id") == s
+						{
+							hay = @true
+							txt = @@(o, "$text")
+						}
+					}
+					if not(hay)
+					{
+						if @@(f, "#options_error") { do dbr.userfields.__bad("No se pudo revisar '" + caption + "': falló la consulta de su lista") }
+						do dbr.userfields.__bad("'" + s + "' no es una opción de '" + caption + "'")
+					}
+					if txt != s { d<"text">: txt }
+				}
+				break
+			}
+			case "number"
+			{
+				if kind == 4 { do dbr.userfields.__bad("'" + caption + "' debe ser un número") }
+				n = 0
+				if kind == 2 { n = field.num(src, k) }
+				else
+				{
+					if not(dbr.userfields.__isnumber(trim(s))) { do dbr.userfields.__bad("'" + caption + "' debe ser un número y llegó '" + s + "'") }
+					n = val(trim(s))
+				}
+				if @@(f, "$control") == "integer" && n != trun(n) { do dbr.userfields.__bad("'" + caption + "' debe ser un número entero") }
+				dec = @@(f, "#decimals")
+				if dec >= 0
+				{
+					if n != round(n, dec) { do dbr.userfields.__bad("'" + caption + "' admite como máximo " + str(dec) + " decimales") }
+				}
+				d<"value">: n
+				break
+			}
+			case "bool"
+			{
+				v = @false
+				if kind == 4 { v = to.json(field.obj(src, k)) == "true" }
+				else
+				{
+					b = tolower(trim(s))
+					if isanyword(b, "1,true,on,si,sí,yes") { v = @true }
+					else if not(isanyword(b, "0,false,off,no")) { do dbr.userfields.__bad("'" + caption + "' debe ser verdadero o falso") }
+				}
+				d<"value*">: dbr.userfields.__jbool(v)
+				break
+			}
+			case "date"
+			{
+				if kind == 1 && length(s) > 10
+				{
+					// Una fecha con hora se acepta: se guarda la fecha
+					if substring(s, 10, 1) == "T" || substring(s, 10, 1) == " " { s = substring(s, 0, 10) }
+				}
+				if kind != 1 || not(dbr.userfields.__isdate(s)) { do dbr.userfields.__bad("'" + caption + "' debe ser una fecha (aaaa-mm-dd)") }
+				d<"value">: s
+				break
+			}
+			case "datetime"
+			{
+				h = "00:00"
+				if length(s) > 10
+				{
+					h = ""
+					if substring(s, 10, 1) == "T" || substring(s, 10, 1) == " " { h = dbr.userfields.__time(substring(s, 11, length(s) - 11)) }
+					s = substring(s, 0, 10)
+				}
+				if kind != 1 || h == "" || not(dbr.userfields.__isdate(s)) { do dbr.userfields.__bad("'" + caption + "' debe ser una fecha con hora (aaaa-mm-ddThh:mm)") }
+				d<"value">: s + "T" + h
+				break
+			}
+			case "time"
+			{
+				h = ""
+				if kind == 1 { h = dbr.userfields.__time(s) }
+				if h == "" { do dbr.userfields.__bad("'" + caption + "' debe ser una hora (hh:mm)") }
+				d<"value">: h
+				break
+			}
+		}
+		return d
+	}
+
+	// ---------------------------------------------------------------- guardar
+
+	// Une lo que llega (forma corta o completa) con lo guardado y devuelve el texto a guardar ("" si no queda nada).
+	// Asigne el resultado a una variable nueva: si rechaza, una que ya es texto cambia el error por uno de tipos (Devkron).
+	// Vacío o null: no trae campos, se devuelve lo guardado. "{}": no cambia ninguno, pero exige los requeridos.
+	merge::&db, elemento, actual, entrada
+	{
+		if trim(entrada) == "" || trim(entrada) == "null" { return actual }
+		ref ent = dbr.userfields.__parse(entrada, "sys_user_fields debe ser un objeto JSON con los campos adicionales")
+		ref d = dbr.userfields.def(db, elemento)
+		ref ek = list.create_from_fields(ent)
+		if @@(d, "$error") != ""
+		{
+			if list.count(ek) == 0 { return actual }
+			do dbr.userfields.__bad("La configuración de campos adicionales (" + elemento + ".userfields) no es válida: " + @@(d, "$error"))
+		}
+		ref act = dbr.userfields.__parse(actual, "Lo guardado en los campos adicionales (sys_user_fields) no es un JSON válido; no se modificó")
+		ref fs = @@(d, "&fields")
+		new conf {}
+		for i = 0; i < list.count(fs)
+		{
+			ref f = list.obj(fs, i)
+			conf<@@(f, "$name") + "*">: f
+		}
+
+		// Lo que llega, convertido y validado
+		new nuevo {}
+		for i = 0; i < list.count(ek)
+		{
+			k = list.str(ek, i)
+			if field.exist(conf, k)
+			{
+				ref f = field.obj(conf, k)
+				ref prev = @null
+				if field.exist(act, k) { ref prev = field.obj(act, k) }
+				if not(dbr.userfields.__isrecord(prev)) { ref prev = @null }
+				ref v = @null
+				if dbr.userfields.__kind(ent, k) == 3
+				{
+					// Forma completa: solo cuenta value
+					ref full = field.obj(ent, k)
+					if not(dbr.userfields.__isrecord(full)) { do dbr.userfields.__bad("'" + @@(f, "$caption") + "' no acepta una lista como valor") }
+					if not(field.exist(full, "value")) { do dbr.userfields.__bad("'" + @@(f, "$caption") + "' llegó sin value") }
+					ref v = dbr.userfields.__value(db, f, full, "value", prev)
+				}
+				else { ref v = dbr.userfields.__value(db, f, ent, k, prev) }
+				nuevo<k + "*">: v
+			}
+			else if not(field.exist(act, k)) { do dbr.userfields.__bad("El campo adicional '" + k + "' no existe en " + elemento) }
+			else if dbr.userfields.__vin(ent, k) != dbr.userfields.__vin(act, k)
+			{
+				// Retirado de la configuración: lo guardado se conserva tal cual. Mandarlo igual es válido (quien reenvía todo);
+				// un valor distinto o vacío se rechaza, para que no se pierda en silencio
+				do dbr.userfields.__bad("El campo adicional '" + k + "' ya no está en la configuración de " + elemento + ": lo guardado se conserva y no se puede cambiar")
+			}
+		}
+
+		// Lo guardado conserva su orden; lo nuevo va después, en el de la configuración
+		new out {}
+		ref ak = list.create_from_fields(act)
+		for i = 0; i < list.count(ak)
+		{
+			k = list.str(ak, i)
+			if field.exist(nuevo, k)
+			{
+				if not(isnull(field.obj(nuevo, k))) { out<k + "*">: field.obj(nuevo, k) }
+			}
+			else { do dbr.userfields.__copy(act, k, out) }
+		}
+		faltan = ""
+		for i = 0; i < list.count(fs)
+		{
+			ref f = list.obj(fs, i)
+			k = @@(f, "$name")
+			if field.exist(nuevo, k) && not(field.exist(act, k))
+			{
+				if not(isnull(field.obj(nuevo, k))) { out<k + "*">: field.obj(nuevo, k) }
+			}
+			if @@(f, "#required") && not(field.exist(out, k))
+			{
+				// Una lista cuya consulta falla no se puede capturar: no se exige
+				if @@(f, "$control") == "select" { do dbr.userfields.__options(db, f) }
+				if not(@@(f, "#options_error")) { faltan = faltan + ifstr(faltan == "", "", ", ") + "'" + @@(f, "$caption") + "'" }
+			}
+		}
+		if faltan != "" { do dbr.userfields.__bad("Falta capturar " + faltan) }
+		if list.count(list.create_from_fields(out)) == 0 { return "" }
+		return to.json(out)
+	}
+
+	// Texto de un miembro que puede venir como texto o como objeto JSON; "" si no está o es nulo
+	json_text::&r, k
+	{
+		switch dbr.userfields.__kind(r, k)
+		{
+			case 0 { return "" }
+			case 5 { return "" }
+			case 3 { return to.json(field.obj(r, k)) }
+			case 4 { return to.json(field.obj(r, k)) }
+		}
+		return field.str(r, k)
+	}
+
+	// Para un model.dk: si data trae sys_user_fields, lo sustituye por lo que hay que guardar. Llámela dentro de la
+	// transacción, antes de guardar data: lee y bloquea el renglón (id 0 en un alta). Si llega vacío, lo quita de data
+	// para que el guardado no borre la columna.
+	apply::&db, elemento, tabla, id, &data
+	{
+		if isnull(data) { return 0 }
+		if not(field.exist(data, "sys_user_fields")) { return 0 }
+		entrada = dbr.userfields.json_text(data, "sys_user_fields")
+		if trim(entrada) == "" || trim(entrada) == "null"
+		{
+			do field.remove(data, "sys_user_fields")
+			return 0
+		}
+		actual = ""
+		if id > 0
+		{
+			new p { @"id": id }
+			actual = dbr.str(db, "SELECT IFNULL(sys_user_fields, '') FROM `" + tabla + "` WHERE sys_pk = @id FOR UPDATE", p)
+		}
+		s = dbr.userfields.merge(db, elemento, actual, entrada)
+		do field.remove(data, "sys_user_fields")
+		data<"sys_user_fields">: s
+		return 1
+	}
+
+	// ---------------------------------------------------------------- pantalla
+
+	// Aviso a quien puede editar variables (XB41, la que pide la pantalla de variables al guardar); a los demás, nada
+	__notice::&db, elemento, msg
+	{
+		puede = 0
+		codeblock
+		{
+			puede = dbr.security.isauth(db, "XB41")
+			exception
+			{
+				do pop_exception()
+				puede = 0
+			}
+		}
+		if not(puede) { return 0 }
+		#$
+		div(class="alert alert-warning rounded-0 py-1 px-2 my-1 small" role="alert")
+		{
+			span{"#<msg>"}
+			$" "
+			a(href="#<@DBR_UF_EDITOR + elemento>.userfields" target="_blank"){$"Configurar campos"}
+		}
+		#!
+		return 1
+	}
+
+	// Pinta la sección «Adicionales» (llámela siempre: sin campos no pinta nada y con una configuración inválida, avisa): título, controles y el campo oculto sys_user_fields, que es lo único que viaja
+	// (userfields.js lo mantiene al día, en forma corta). Los controles no llevan name: su id es uf:<nombre> y su nombre
+	// va en data-uf. editable 0: solo se ven, sin campo oculto. Va dentro del form de la pantalla.
+	// @dbr_userfields_title cambia el título; "" lo quita (por ejemplo, dentro de una pestaña que ya se llama así).
+	section::&db, elemento, actual, editable
+	{
+		ref d = dbr.userfields.def(db, elemento)
+		if @@(d, "$error") != "" { return dbr.userfields.__notice(db, elemento, "Los campos adicionales no se muestran porque su configuración no es válida: " + @@(d, "$error") + ".") }
+		ref fs = @@(d, "&fields")
+		if list.count(fs) == 0 { return 0 }
+
+		// Una consulta que falla no detiene la pantalla: su lista solo ofrece lo guardado, no se exige, y se avisa
+		fallas = ""
+		for i = 0; i < list.count(fs)
+		{
+			ref f = list.obj(fs, i)
+			if @@(f, "$control") == "select"
+			{
+				do dbr.userfields.__options(db, f)
+				if @@(f, "#options_error") { fallas = fallas + ifstr(fallas == "", "", ", ") + "'" + @@(f, "$caption") + "'" }
+			}
+		}
+
+		alta = trim(actual) == ""
+		ref act = record.create()
+		codeblock
+		{
+			ref act = dbr.userfields.__parse(actual, "")
+			exception
+			{
+				do pop_exception()
+				ref act = record.create()
+			}
+		}
+		// Los valores con los que abre la pantalla, tal como están: userfields.js devuelve estos en los campos que nadie tocó.
+		// actual puede ser lo guardado o, si la pantalla se repinta por un error, la forma corta que se había enviado
+		new saved {}
+		new controles {}
+		for i = 0; i < list.count(fs)
+		{
+			ref f = list.obj(fs, i)
+			name = @@(f, "$name")
+			control = @@(f, "$control")
+			new c
+			{
+				@"id": "uf:" + name
+				@"name": name
+				@"caption": @@(f, "$caption")
+				@"control": control
+				@"value": ""
+				@"required": if(editable && control != "bool" && not(@@(f, "#options_error")), @@(f, "#required"), 0)
+			}
+			value = ""
+			txt = ""
+			kind = dbr.userfields.__kind(act, name)
+			if kind == 3
+			{
+				ref e = field.obj(act, name)
+				if dbr.userfields.__kind(e, "value") > 0
+				{
+					value = @@(e, "$value")
+					txt = @@(e, "$text")
+					if dbr.userfields.__kind(e, "value") == 2 { saved<name>: value }
+					else { saved<name + "*">: field.obj(e, "value") }
+				}
+			}
+			else if kind > 0
+			{
+				if kind != 5 { value = @@(act, "$" + name) }
+				saved<name + "*">: field.obj(act, name)
+			}
+			if kind == 0 && alta
+			{
+				// Un valor inicial que no sea válido no se propone
+				codeblock
+				{
+					ref v = dbr.userfields.__value(db, f, f, "value", @null)
+					if not(isnull(v)) { value = @@(v, "$value") }
+					exception { do pop_exception() }
+				}
+			}
+			c<"value">: value
+			if @@(f, "#decimals") >= 0 { c<"decimals">: @@(f, "#decimals") }
+			// Una casilla y una lista no tienen «solo lectura» en HTML: se deshabilitan (el campo oculto las incluye)
+			if not(editable) || @@(f, "#readonly") { c<ifstr(isanyword(control, "bool,select"), "disabled", "readonly")>: 1 }
+			if control == "select"
+			{
+				ref ops = list.copy(dbr.userfields.__options(db, f))
+				hay = value == ""
+				for j = 0; j < list.count(ops) { if @@(list.obj(ops, j), "$id") == value { hay = @true } }
+				if not(hay)
+				{
+					// La opción guardada que ya no está en la lista se sigue viendo
+					new o
+					{
+						@"id": value
+						@"text": ifstr(txt == "", value, txt)
+					}
+					do list.add(ops, o)
+				}
+				new src
+				{
+					@"type": "list"
+					@"keyfield": "id"
+					@"showfield": "text"
+					@"first_text": ifstr(@@(f, "$source/first_value") == "", @@(f, "$source/first_text"), "")
+					@"values*": ops
+				}
+				c<"source*">: src
+			}
+			if field.exist(f, "wrp_attr") { c<"wrp_attr*">: @@(f, "&wrp_attr") }
+			else
+			{
+				clase = "col-12 col-sm-6 col-lg-4"
+				if control == "textarea" { clase = "col-12" }
+				if control == "bool" { clase = clase + " d-flex align-items-end gap-2 pb-1" }
+				new w { @"class": clase }
+				c<"wrp_attr*">: w
+			}
+			controles<name + "*">: c
+		}
+		new opciones
+		{
+			@"name_attr": "data-uf"
+			@"safe": 1
+			@"no_script": 1
+		}
+		titulo = "Adicionales"
+		if isset("@dbr_userfields_title") { titulo = @dbr_userfields_title }
+		#$
+		div(class="uf-seccion" "data-uf-section"="#<elemento>" "data-uf-editable"="#<if(editable,1,0)>")
+		{
+			#!
+			if titulo != ""
+			{
+				#$ h6(class="mv-seccion mt-3 mb-1"){"#<titulo>"}
+				#!
+			}
+			if editable
+			{
+				if fallas != "" { do dbr.userfields.__notice(db, elemento, "No se pudieron leer las opciones de " + fallas + ": falló su consulta. Lo guardado se conserva.") }
+				#$ input(type="hidden" name="sys_user_fields" value="" "data-uf-target"="" "data-uf-new"="#<if(alta,1,0)>" "data-uf-saved"="#<to.json(saved)>")
+				#!
+			}
+			#$
+			div(class="row g-2 mb-2")
+			{
+				#!
+				do dbr.control.GenerateHtmlEx(db, controles, record.create(), opciones)
+				#$
+			}
+			script(src="#<@DBR_UF_JS>"){$""}
+		}
+		#!
+		return 1
+	}
+}
