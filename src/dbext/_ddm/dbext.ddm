@@ -1,0 +1,90 @@
+#include "ddm.dkh"
+#include "element.dkh"
+// Utilidades generales (dbext), nivel 2 de _ddm/ (guía DDM Mercurio §1): lo común del paquete base de V12. Las entidades
+// que instala (_install/ddm/dbext.ddm: usuarios, grupos, perfiles, variables, folios, divisas, domicilios, notificaciones…)
+// y los buscadores dbext.sel_* que pueden incluir los demás paquetes (#include "dbext/_ddm/dbext.ddm"). No se instala.
+// Sin constantes.ddm: los únicos estados son textos (snd_scheduled_notif.status: pending, sent, failed, cancelled) y el
+// motor solo tiene enum numérico; cdocumentos y host_site_type son catálogos (EnumModel) que se leen de la base.
+// Requiere dkl-ddm 1.10.0. Rama mercurio (tarea 20261224-1922): no se publica todavía.
+model "dbext"
+{
+	#include "../_install/ddm/dbext.ddm"
+
+	// ---- Buscadores (input-key, Lookup y lookup de un param). Solo consulta, sin borrados lógicos ----
+
+	element "dbext.sel_pais" of "pais" readonly title "Buscador de países"
+	{
+		note "Países para elegir en un domicilio, un estado o un filtro: código, nombre y código telefónico, sin los dados de baja. Solo consulta."
+		key "codigo"
+		expose "codigo, nombre, codigotel"
+		where "ifnull(sys_deleted, 0) = 0"
+		order "codigo"
+		operation "list" action "XB110"
+		operation "read" action "XB110"
+	}
+
+	element "dbext.sel_estado" of "edoprov" readonly title "Buscador de estados o provincias"
+	{
+		note "Estados o provincias para elegir en un domicilio o una ciudad: código, nombre y país, sin los dados de baja. Filtre por país. Solo consulta."
+		key "codigo"
+		expose "codigo, nombre, pais"
+		where "ifnull(sys_deleted, 0) = 0"
+		order "codigo"
+		//: title "País" note "País del estado, por su código."
+		@"ipais" as "pais" : "codigo, nombre"
+		{
+			key "codigo"
+		}
+		operation "list" action "XB120"
+		operation "read" action "XB120"
+	}
+
+	element "dbext.sel_ciudad" of "ciudad" readonly title "Buscador de ciudades"
+	{
+		note "Ciudades para elegir en un domicilio (de clientes, proveedores, almacenes, agentes…): código, nombre, código telefónico y estado, sin las dadas de baja. Filtre por estado. Solo consulta."
+		key "codigo"
+		expose "codigo, nombre, codigotel, estado"
+		where "ifnull(sys_deleted, 0) = 0"
+		order "codigo"
+		//: title "Estado" note "Estado o provincia de la ciudad, por su código."
+		@"estado" as "estado" : "codigo, nombre"
+		{
+			key "codigo"
+		}
+		operation "list" action "XB130"
+		operation "read" action "XB130"
+	}
+
+	element "dbext.sel_divisa" of "divisa" readonly title "Buscador de divisas o monedas"
+	{
+		note "Divisas (monedas) para elegir en una captura: código, descripción, tipo de cambio de hoy y decimales, sin las dadas de baja. Solo consulta."
+		key "codigo"
+		expose "codigo, descripcion, tcambio, decimales"
+		where "ifnull(sys_deleted, 0) = 0"
+		order "codigo"
+		operation "list" action "XB100"
+		operation "read" action "XB100"
+	}
+
+	element "dbext.sel_usuario" of "tuser" readonly title "Buscador de usuarios del sistema"
+	{
+		note "Usuarios del sistema para elegir en una captura (agente, usuario maestro de una autorización, privilegios por elemento): clave (userid) y nombre, sin los dados de baja ni los externos. Solo consulta."
+		key "userid"
+		expose "userid, username, external"
+		where "ifnull(sys_deleted, 0) = 0 and ifnull(external, 0) = 0"
+		order "username"
+		operation "list" action "XB60"
+		operation "read" action "XB60"
+	}
+
+	element "dbext.sel_grupo_usuarios" of "usergroup" readonly title "Buscador de grupos de usuarios"
+	{
+		note "Grupos de usuarios (perfiles de seguridad) para elegir en una captura o un filtro: clave (groupid) y descripción, sin los dados de baja. Solo consulta."
+		key "groupid"
+		expose "groupid, description"
+		where "ifnull(sys_deleted, 0) = 0"
+		order "description"
+		operation "list" action "XB70"
+		operation "read" action "XB70"
+	}
+}

@@ -1,0 +1,74 @@
+#include "ddm.dkh"
+#include "element.dkh"
+// Utilidades generales (dbext), nivel 3 de _ddm/: grupo de operación de la configuración del sistema (variables globales)
+// y de las notificaciones programadas (cancelar). Se carga solo (incluye el nivel 2, dbext.ddm). Rama mercurio
+// (tarea 20261224-1922). Sin ganchos: no hay sistema.dkh.
+// NO DECLARABLE en este grupo (pantallas de hoy que no tienen elemento):
+// - Papelera de reciclaje (recbin, XB150-152): cada tipo de elemento guarda en recycle_bin su propio SQL de consulta,
+//   restauración y borrado (qbrowser, qrestore, qforze, qdelete); SQL dinámico guardado en la base.
+// - Galería de consultas (query, XB140, y run, XBF0): ejecuta el SQL guardado en dba_query; SQL dinámico.
+// - Bitácora de instalación (install_log): lee sys_model_ddl_log del motor de DDM, que no está en _install/ddm/dbext.ddm.
+// - Formatos de impresión (formatos, sys_formato, XB30-33): hoja XSLT que se sube y se registra en el servicio de PDF; los
+//   formatos no son informes (guía §7) y el archivo no se declara.
+// - Paquetes, aplicaciones, accesos directos, SMTP y DET (packs, apps, det, sitem, smtp, ugroups, profile): pantallas del
+//   shell o de instalación, sin datos propios que editar como catálogo.
+model "dbext: sistema"
+{
+	#include "dbext.ddm"
+
+	element "dbext.variable_global" of "globalvar" title "Variable global (configuración)"
+	{
+		note "Variable global de configuración de V12 (máscaras de folios como FXCA046, decimales FXCA001, cuentas, correos…): nombre (varname), etiqueta, ayuda, tipo de dato (string, integer, decimal, bool, date, datetime, time), valor, valor por omisión, categoría, si se puede fijar por usuario y el control de captura (varinput, JSON). Las instalan los paquetes; aquí solo se cambia el valor. update cambia datos."
+		key "varname"
+		expose "varname, varcaption, varhelp, vartype, varvalue, vardefault, categoria, userenable, varinput"
+		//: title "Categoría" note "Categoría de la variable (varcategory), por su id."
+		@"ref_varcat" as "categoria" : "id, caption"
+		{
+			key "id"
+		}
+		protected "varname" on update
+		protected "varcaption" on update
+		protected "varhelp" on update
+		protected "vartype" on update
+		protected "vardefault" on update
+		protected "categoria" on update
+		protected "userenable" on update
+		protected "varinput" on update
+		order "varname"
+		operation "list" action "XB40"
+		operation "read" action "XB40"
+		// Hoy create (XB41) y update (XB42) hacen lo mismo: guardan el valor de varias variables a la vez (globalvar_create).
+		// NO DECLARABLE: las variables de tipo archivo (SaveFiles de globalvar/model.dk) guardan el archivo subido; aquí solo texto.
+		operation "create" none
+		operation "update" action "XB42"
+		operation "delete" none
+		operation "save" none
+	}
+
+	element "dbext.notificacion_programada" of "snd_scheduled_notif" title "Notificación programada"
+	{
+		note "Notificación programada para enviarse (correo o mensaje) en una fecha y hora: tipo de notificación, fecha programada, destinatario (nombre, correo, teléfono), parámetros (JSON), estado (pending pendiente, sent enviada, failed fallida, cancelled cancelada), etiqueta, quién la creó y el documento que la originó (detsrc, srcid). La lista oculta las dadas de baja y va de la más reciente a la más antigua; se filtra por estado, tipo y fecha. Las crean los paquetes (cxc, recurent, agentes); cancelar cambia datos."
+		expose "tipo, scheduled_for, recipient_name, recipient_email, recipient_phone, params, status, tag, created_by, detsrc, srcid"
+		//: title "Tipo de notificación" note "Tipo de notificación, por su nombre."
+		@"notif_type" as "tipo" : "name"
+		{
+			key "name"
+		}
+		// status: pending pendiente, sent enviada, failed fallida, cancelled cancelada (texto; el motor solo tiene enum numérico)
+		order "-scheduled_for"
+		operation "list" action "XB180"
+		{
+			where "sys_deleted" = 0
+		}
+		operation "read" action "XB180"
+		operation "create" none
+		operation "update" none
+		operation "delete" none
+		operation "save" none
+		//: title "Cancelar" note "Cancela una notificación pendiente para que ya no se envíe; cambia datos."
+		operation "cancelar" action "XB181" when "status" in ("pending")
+		{
+			set "status" = "'cancelled'"
+		}
+	}
+}

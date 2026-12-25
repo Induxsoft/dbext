@@ -1,0 +1,90 @@
+#include "ddm.dkh"
+#include "element.dkh"
+// Utilidades generales (dbext), nivel 3 de _ddm/: grupo de consulta de la seguridad de V12 (usuarios, grupos de usuarios,
+// privilegios y perfiles). Se carga solo (incluye el nivel 2, dbext.ddm). Rama mercurio (tarea 20261224-1922).
+// Solo consulta: lo que escribe en estas tablas no se declara (ver los NO DECLARABLE de cada elemento).
+// NO DECLARABLE (todo el grupo): la bandeja de autorizaciones (authbox, XB10-sys_auth_log) lista solo las solicitudes de los
+// grupos del usuario de la sesión (where ug.users=@user) y autoriza o rechaza con dbr.auths (otra tabla, sesión nueva del
+// solicitante): sin el usuario de la sesión en el filtro, el DDM mostraría las de todos los grupos; no se declara.
+// NO DECLARABLE: privilegios por tipo de elemento de datos (detusr, XB90-93, det_usr y sitem_det_usr): la pantalla arma
+// el buscador de cada DET con sys_app_item_type_finder (SQL guardado en la base); gancho (otra tabla) y SQL dinámico.
+model "dbext: seguridad"
+{
+	#include "dbext.ddm"
+
+	element "dbext.usuario" of "tuser" readonly title "Usuario del sistema"
+	{
+		note "Usuario del sistema (de V12): clave (userid), nombre, bloqueado, mensaje, notas y los grupos de usuarios a los que pertenece. La lista oculta los dados de baja y los externos, se ordena por nombre y busca por clave exacta o parte del nombre. Solo consulta: alta, cambio de contraseña, grupos y baja quedan en la pantalla de usuarios."
+		key "userid"
+		expose "userid, username, locked, message, notes, external"
+		where "ifnull(sys_deleted, 0) = 0 and ifnull(external, 0) = 0"
+		//: title "Grupos" note "Grupos de usuarios (perfiles de seguridad) a los que pertenece el usuario."
+		collection "grupos" : "user_usergroup_" by @"users"
+		{
+			expose "grupo"
+			//: title "Grupo" note "Grupo de usuarios, por su clave (groupid)."
+			@"groups" as "grupo" : "groupid, description"
+			{
+				key "groupid"
+			}
+		}
+		order "username"
+		operation "list" action "XB60"
+		operation "read" action "XB60"
+		// NO DECLARABLE: gancho (otra tabla y contraseña). tuser_create/update (tuser/model.dk) guardan la contraseña como
+		// md5e Unicode y md5 en mayúsculas (pwd, pwdmd5), dan de alta los grupos en user_usergroup_ revisando que ninguno
+		// sea de mayor seguridad (usergroup_sec: «No es posible agregar o quitar usuarios al grupo: … grupo con mayor
+		// seguridad.»), y el borrado libera la clave. Esa lógica está dentro de las funciones de pantalla (entity.create de
+		// CRUD-L); sacarla no es corto ni seguro.
+	}
+
+	element "dbext.grupo_usuarios" of "usergroup" readonly title "Grupo de usuarios (perfil de seguridad)"
+	{
+		note "Grupo de usuarios o perfil de seguridad: clave (groupid), descripción, notas, los usuarios que lo forman y los privilegios que tiene concedidos (perfil). La lista oculta los dados de baja, se ordena por clave y busca por clave exacta o parte de la descripción. Solo consulta: alta, cambio, baja y conceder o retirar privilegios quedan en las pantallas de grupos y de perfiles."
+		key "groupid"
+		expose "groupid, description, notes"
+		where "ifnull(sys_deleted, 0) = 0"
+		//: title "Usuarios" note "Usuarios que pertenecen al grupo."
+		collection "usuarios" : "user_usergroup_" by @"groups"
+		{
+			expose "usuario"
+			//: title "Usuario" note "Usuario del grupo, por su clave (userid)."
+			@"users" as "usuario" : "userid, username"
+			{
+				key "userid"
+			}
+		}
+		//: title "Privilegios" note "Privilegios (acciones del DET, como VD13 o XB60) concedidos al grupo: su perfil."
+		collection "privilegios" : "profile" by @"usergroup"
+		{
+			expose "privilegio"
+			//: title "Privilegio" note "Acción o privilegio del DET (sitem), por su clave (itemid)."
+			@"item" as "privilegio" : "itemid, description"
+			{
+				key "itemid"
+			}
+		}
+		order "groupid"
+		operation "list" action "XB70"
+		operation "read" action "XB70"
+		// NO DECLARABLE: gancho (otra tabla). usergroup y profile (XB51-53) conceden o retiran privilegios revisando
+		// sitem_sec («No es posible conceder o retirar el privilegio: … privilegio con mayor seguridad.») y quitan los
+		// usuarios del grupo al borrarlo; la lógica está dentro de las funciones de pantalla.
+	}
+
+	element "dbext.privilegio" of "sitem" readonly title "Privilegio o acción del DET"
+	{
+		note "Privilegio o acción del directorio de elementos de datos (DET, tabla sitem): clave (itemid, como VD13, XB60 o dbext.tuser), descripción y el privilegio padre (el paquete o la carpeta que lo agrupa). Es lo que se concede a un grupo en su perfil. Lo instalan los paquetes (sitem.csv); solo consulta."
+		key "itemid"
+		expose "itemid, description, padre"
+		//: title "Padre" note "Privilegio que lo agrupa (paquete o carpeta del DET), por su clave."
+		@"itemparent" as "padre" : "itemid, description"
+		{
+			key "itemid"
+		}
+		order "itemid"
+		// El perfil de un grupo se lee con el mismo privilegio que la pantalla de perfiles (XB50)
+		operation "list" action "XB50"
+		operation "read" action "XB50"
+	}
+}

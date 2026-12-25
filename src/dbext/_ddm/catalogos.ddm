@@ -1,0 +1,347 @@
+#include "ddm.dkh"
+#include "element.dkh"
+// Utilidades generales (dbext), nivel 3 de _ddm/: grupo de operación con los catálogos que edita el paquete (países,
+// estados, ciudades, divisas, tipos de documento, series de folios, tipos de autorización, configuración de sitios,
+// integraciones REST, canales y tipos de notificación). Se carga solo (incluye el nivel 2, dbext.ddm).
+// Rama mercurio (tarea 20261224-1922): no se publica todavía. Sin ganchos: no hay catalogos.dkh.
+// Reglas de hoy en <carpeta>/model.dk. Mensajes de clave repetida: hoy valide_duplicate (_lib/lib.dk) arma
+// «El código de pais ya existe, intente con un valor diferente.»; el motor responde su 212 (clave repetida). Es la misma
+// falta del motor que ya anotó catbas (mensaje de 212 por campo, T029).
+// Los mensajes de «require» marcados (nuevo) no existen hoy: lo detiene el navegador con required (guía §5).
+model "dbext: catálogos"
+{
+	#include "dbext.ddm"
+
+	element "dbext.pais" of "pais" title "País"
+	{
+		note "País de los domicilios: código, nombre, código telefónico, separadores de miles y de decimales y códigos ISO 3166 (dos y tres letras). La lista oculta los dados de baja y busca por código exacto o parte del nombre. create, update y delete cambian datos (delete borra el país; si ya tiene estados, la base lo rechaza)."
+		key "codigo"
+		expose "codigo, nombre, codigotel, th_sep, dc_sep, iso3166, iso3166_a3"
+		order "codigo"
+		operation "list" action "XB110"
+		{
+			where "sys_deleted" = 0
+		}
+		operation "read" action "XB110"
+		// (nuevo) los dos mensajes: hoy lo detiene el navegador
+		operation "create" action "XB111"
+		{
+			require "codigo" message "Indique el código del país."
+			require "nombre" message "Indique el nombre del país."
+		}
+		operation "update" action "XB112"
+		{
+			require "codigo" message "Indique el código del país."
+			require "nombre" message "Indique el nombre del país."
+		}
+		operation "delete" action "XB113"
+		operation "save" none
+	}
+
+	element "dbext.estado" of "edoprov" title "Estado o provincia"
+	{
+		note "Estado o provincia de un país, para los domicilios: código, nombre y país. La lista oculta los dados de baja, busca por código exacto o parte del nombre y se filtra por país. create, update y delete cambian datos (si ya tiene ciudades, la base rechaza el borrado)."
+		key "codigo"
+		expose "codigo, nombre, pais"
+		//: title "País" note "País al que pertenece; se elige por su código."
+		@"ipais" as "pais" : "codigo, nombre"
+		{
+			key "codigo"
+		}
+		order "codigo"
+		operation "list" action "XB120"
+		{
+			where "sys_deleted" = 0
+		}
+		operation "read" action "XB120"
+		// (nuevo) los mensajes: hoy lo detiene el navegador
+		operation "create" action "XB121"
+		{
+			require "codigo" message "Indique el código del estado."
+			require "nombre" message "Indique el nombre del estado."
+			require "pais" message "Indique el país del estado."
+		}
+		operation "update" action "XB122"
+		{
+			require "codigo" message "Indique el código del estado."
+			require "nombre" message "Indique el nombre del estado."
+			require "pais" message "Indique el país del estado."
+		}
+		operation "delete" action "XB123"
+		operation "save" none
+	}
+
+	element "dbext.ciudad" of "ciudad" title "Ciudad"
+	{
+		note "Ciudad de los domicilios (clientes, proveedores, almacenes, agentes): código, nombre, código telefónico (lada) y estado. La lista oculta las dadas de baja, busca por código exacto o parte del nombre y se filtra por estado. create, update y delete cambian datos (si ya está en un domicilio, la base rechaza el borrado)."
+		key "codigo"
+		expose "codigo, nombre, codigotel, estado"
+		//: title "Estado" note "Estado o provincia al que pertenece; se elige por su código."
+		@"estado" as "estado" : "codigo, nombre"
+		{
+			key "codigo"
+		}
+		order "codigo"
+		operation "list" action "XB130"
+		{
+			where "sys_deleted" = 0
+		}
+		operation "read" action "XB130"
+		// (nuevo) los mensajes: hoy lo detiene el navegador
+		operation "create" action "XB131"
+		{
+			require "codigo" message "Indique el código de la ciudad."
+			require "nombre" message "Indique el nombre de la ciudad."
+			require "estado" message "Indique el estado de la ciudad."
+		}
+		operation "update" action "XB132"
+		{
+			require "codigo" message "Indique el código de la ciudad."
+			require "nombre" message "Indique el nombre de la ciudad."
+			require "estado" message "Indique el estado de la ciudad."
+		}
+		operation "delete" action "XB133"
+		operation "save" none
+	}
+
+	element "dbext.divisa" of "divisa" title "Divisa o moneda"
+	{
+		note "Divisa (moneda): código (automático con la máscara de la variable FXCA058 si se deja vacío), descripción, tipo de cambio y número de decimales. La lista oculta las dadas de baja y busca por código exacto o parte de la descripción. create, update y delete cambian datos (si la divisa ya se usó, la base rechaza el borrado)."
+		key "codigo"
+		expose "codigo, descripcion, tcambio, decimales"
+		folio "codigo" mask "FXCA058" optional
+		order "codigo"
+		operation "list" action "XB100"
+		{
+			where "sys_deleted" = 0
+		}
+		operation "read" action "XB100"
+		// (nuevo) el mensaje: hoy lo detiene el navegador
+		operation "create" action "XB101"
+		{
+			require "descripcion" message "Indique la descripción de la divisa."
+		}
+		operation "update" action "XB102"
+		{
+			require "descripcion" message "Indique la descripción de la divisa."
+		}
+		operation "delete" action "XB103"
+		operation "save" none
+	}
+
+	element "dbext.tipo_documento" of "cdocumentos" title "Tipo de documento comercial"
+	{
+		note "Tipo de documento comercial (venta, compra, cargo, abono, remisión…): identificador numérico (id) y constante (const, máximo 150 caracteres). Lo usan las series de folios y los formatos de impresión. create, update y delete cambian datos."
+		key "id"
+		expose "id, const"
+		order "id"
+		operation "list" action "XB200"
+		operation "read" action "XB200"
+		// NO DECLARABLE: falta en el motor (propuestas/mercurio/ddm/dbext/motor.md, M1). cdocumentos es EnumModel: su llave
+		// es id (int, sin autoincremento) y la da quien captura; el motor la trata como identidad y la quita de lo que se
+		// inserta («Falta el campo obligatorio 'id'»). Hoy (cdocumentos/model.dk, XB201) el alta pide id y const.
+		operation "create" none
+		operation "update" action "XB202"
+		{
+			require "const" message "La descripción (const) es requerido."
+		}
+		operation "delete" action "XB203"
+		operation "save" none
+	}
+
+	element "dbext.serie_folios" of "blockdocumentos" title "Serie de folios (block de documentos)"
+	{
+		note "Serie de folios de un tipo de documento (control de folios): tipo de documento, serie, folio inicial, último folio usado, activa, fiscal, número y clave de control, ubicación, datos y formato de referencia. Las ventas, compras y demás documentos toman de aquí su siguiente folio. create, update y delete cambian datos."
+		expose "documento, serie, finicial, fultimo, activo, fiscal, numcontrol, idcontrol, datos, ubicacion, format_ref"
+		//: title "Tipo de documento" note "Tipo de documento comercial de la serie, por su id."
+		@"documento" as "documento" : "id, const"
+		{
+			key "id"
+		}
+		//: title "Ubicación" note "Lugar físico de la serie, por su código."
+		@"ubicacion" as "ubicacion" : "codigo, descripcion"
+		{
+			key "codigo"
+		}
+		default "activo" = "0"
+		default "fiscal" = "0"
+		order "documento, -sys_pk"
+		operation "list" action "XB30"
+		operation "read" action "XB30"
+		// Reglas de blockdocs.save de hoy: folio inicial vacío o menor que 1 → 1; último y número de control vacíos → 0;
+		// si el inicial pasa al último + 1, el último toma el inicial.
+		operation "create" action "XB31"
+		{
+			require "documento" message "Indique el tipo de documento de la serie."
+			set "finicial" = "if(ifnull(finicial, 0) < 1, 1, finicial)"
+			set "fultimo" = "ifnull(fultimo, 0)"
+			set "numcontrol" = "ifnull(numcontrol, 0)"
+			set "fultimo" = "if(finicial > fultimo + 1, finicial, fultimo)"
+		}
+		operation "update" action "XB32"
+		{
+			require "documento" message "Indique el tipo de documento de la serie."
+			set "finicial" = "if(ifnull(finicial, 0) < 1, 1, finicial)"
+			set "fultimo" = "ifnull(fultimo, 0)"
+			set "numcontrol" = "ifnull(numcontrol, 0)"
+			set "fultimo" = "if(finicial > fultimo + 1, finicial, fultimo)"
+		}
+		operation "delete" action "XB33"
+		operation "save" none
+	}
+
+	element "dbext.tipo_autorizacion" of "sys_auth_tpy" title "Tipo de solicitud de autorización"
+	{
+		note "Tipo de solicitud de autorización (descuentos, cancelaciones, ventas sin existencia…): clave (id), texto, vista DKL, grupo de usuarios que autoriza, cuántos usuarios distintos del grupo deben autorizar (mínimo 1), usuario maestro que autoriza solo y si abre sesión al solicitante (autologin). Sin sistema: solo los que no están dados de baja. create, update y delete cambian datos."
+		key "id"
+		expose "id, text, view, grupo, min_users, usuario_maestro, autologin"
+		//: title "Grupo que autoriza" note "Grupo de usuarios cuyos miembros autorizan, por su clave (groupid)."
+		@"usergroup" as "grupo" : "groupid, description"
+		{
+			key "groupid"
+		}
+		//: title "Usuario maestro" note "Usuario que concede la autorización sin pertenecer al grupo ni reunir la cantidad, por su clave (userid). Opcional."
+		@"masteruser" as "usuario_maestro" : "userid, username"
+		{
+			key "userid"
+		}
+		default "autologin" = "0"
+		protected "id" on update
+		order "-sys_pk"
+		operation "list" action "XB20"
+		{
+			where "sys_deleted" = 0
+		}
+		operation "read" action "XB20"
+		// Reglas de authtpy.save y dbr.auths.type.register: mínimo de usuarios 1; la clave no cambia al editar.
+		operation "create" action "XB21"
+		{
+			require "id" message "Indique la clave del tipo de autorización."
+			require "text" message "Indique el texto del tipo de autorización."
+			require "grupo" message "Indique el grupo de usuarios que autoriza."
+			set "min_users" = "if(ifnull(min_users, 0) < 1, 1, min_users)"
+		}
+		operation "update" action "XB22"
+		{
+			require "text" message "Indique el texto del tipo de autorización."
+			require "grupo" message "Indique el grupo de usuarios que autoriza."
+			set "min_users" = "if(ifnull(min_users, 0) < 1, 1, min_users)"
+		}
+		// NO DECLARABLE: hoy (dbr.auths.type.register) un alta con la clave de un tipo dado de baja lo revive (update con
+		// sys_deleted = 0), y el borrado (type.unregister) cae a lógico si el físico falla. delete admite un solo modo y un
+		// gancho no atrapa el error del borrado del motor (falta en el motor, igual que catbas.agente): se declara el físico.
+		operation "delete" action "XB23"
+		operation "save" none
+	}
+
+	element "dbext.config_sitio" of "host_site_config" title "Configuración de sitio"
+	{
+		note "Configuración de un sitio o integración web de V12 (tienda, portal…): host, tipo de sitio (host_site_type) y la configuración en JSON (config). create, update y delete cambian datos."
+		expose "host, type, config"
+		//: title "Tipo de sitio" note "Tipo de sitio (host_site_type), por su id; su manifest dice qué lleva la configuración."
+		@"type" as "type" : "id, const"
+		{
+			key "id"
+		}
+		//: title "Configuración" note "JSON con los valores del tipo de sitio (los que pide el manifest)."
+		@"config" json
+		order "sys_pk"
+		operation "list" action "XB210"
+		operation "read" action "XB210"
+		// La pantalla de hoy (host_site_config.save) arma config con los demás campos del formulario; aquí llega ya en JSON.
+		operation "create" action "XB211"
+		{
+			require "type" message "No ha indicado un tipo"
+		}
+		operation "update" action "XB212"
+		{
+			require "type" message "No ha indicado un tipo"
+		}
+		operation "delete" action "XB213"
+		operation "save" none
+	}
+
+	element "dbext.integracion" of "sys_rest_integration" title "Integración REST (punto final)"
+	{
+		note "Integración REST o punto final que publica un paquete: clave (id), descripción, token, programa que la atiende (source), paquete (pack_id) e inactiva (disabled). create, update y delete cambian datos."
+		key "id"
+		expose "id, description, token, source, pack_id, disabled"
+		default "disabled" = "0"
+		order "sys_pk"
+		operation "list" action "XB160"
+		operation "read" action "XB160"
+		// (nuevo) los mensajes: hoy lo detiene el navegador
+		operation "create" action "XB161"
+		{
+			require "id" message "Indique la clave de la integración."
+			require "description" message "Indique la descripción de la integración."
+			require "source" message "Indique el programa (source) de la integración."
+			require "pack_id" message "Indique el paquete de la integración."
+		}
+		operation "update" action "XB162"
+		{
+			require "id" message "Indique la clave de la integración."
+			require "description" message "Indique la descripción de la integración."
+			require "source" message "Indique el programa (source) de la integración."
+			require "pack_id" message "Indique el paquete de la integración."
+		}
+		operation "delete" action "XB163"
+		operation "save" none
+	}
+
+	element "dbext.canal" of "snd_channel" title "Canal de comunicación"
+	{
+		note "Canal de comunicación para enviar notificaciones (correo, mensajes de texto, mensajería instantánea): nombre y proveedor (snd_provider, con su tipo). Lo usan los tipos de notificación. Desde aquí solo se consulta: alta, cambio y baja quedan en la pantalla de hoy."
+		key "name"
+		expose "name, proveedor"
+		//: title "Proveedor" note "Proveedor del canal (SMTP, mensajería…), por su nombre."
+		@"prov" as "proveedor" : "name, entry_point"
+		{
+			key "name"
+		}
+		order "name"
+		operation "list" action "XB80"
+		operation "read" action "XB80"
+		// NO DECLARABLE: gancho (lógica del proveedor). create/update (comm/model.dk) pasan por v12.channel.set, que arma la
+		// configuración (config) con el manifest y la biblioteca del proveedor; delete limpia la configuración del canal.
+		operation "create" none
+		operation "update" none
+		operation "delete" none
+		operation "save" none
+	}
+
+	element "dbext.tipo_notificacion" of "snd_notif_type" title "Tipo de notificación"
+	{
+		note "Tipo de notificación (aviso de cobro, recordatorio, confirmación…): nombre, descripción, canal por el que se envía, parámetros en JSON (valores base y marcas {{marca}} que llena quien la programa) y activa. La lista oculta los dados de baja y busca por nombre o canal. create, update y delete cambian datos."
+		key "name"
+		expose "name, description, canal, params, enabled"
+		//: title "Canal" note "Canal de comunicación (plantilla) por el que se envía, por su nombre."
+		@"template" as "canal" : "name"
+		{
+			key "name"
+		}
+		//: title "Parámetros" note "JSON con los valores base y las marcas {{marca}}; vacío se guarda como {}."
+		@"params" json
+		default "params" = "'{}'"
+		order "name"
+		operation "list" action "XB170"
+		{
+			where "sys_deleted" = 0
+		}
+		operation "read" action "XB170"
+		operation "create" action "XB171"
+		{
+			require "name" message "El nombre es requerido"
+			require "canal" message "El canal es requerido"
+		}
+		operation "update" action "XB172"
+		{
+			require "name" message "El nombre es requerido"
+			require "canal" message "El canal es requerido"
+		}
+		// NO DECLARABLE: hoy (notif_type.delete) si el borrado físico falla (ya tiene notificaciones programadas) lo marca
+		// borrado (sys_deleted = 1). delete admite un solo modo (falta en el motor, igual que catbas.agente): se declara el físico.
+		operation "delete" action "XB173"
+		operation "save" none
+	}
+}
