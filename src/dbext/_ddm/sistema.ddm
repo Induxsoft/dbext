@@ -18,20 +18,16 @@ model "dbext: sistema"
 
 	element "dbext.variable_global" of "globalvar" title "Variable global (configuración)"
 	{
-		note "Variable global de configuración de V12 (máscaras de folios como FXCA046, decimales FXCA001, cuentas, correos…): nombre (varname), etiqueta, ayuda, tipo de dato (string, integer, decimal, bool, date, datetime, time), valor, valor por omisión, categoría, si se puede fijar por usuario y el control de captura (varinput, JSON). Las instalan los paquetes; aquí solo se cambia el valor. update cambia datos."
+		note "Variable global de configuración de V12 (máscaras de folios como FXCA046, decimales FXCA001, cuentas, correos…): nombre (varname), etiqueta, ayuda, tipo de dato (string, integer, decimal, bool, date, datetime, time), valor, valor por omisión, si se puede fijar por usuario y el control de captura (varinput, JSON). Las instalan los paquetes; aquí solo se cambia el valor. update cambia datos."
 		key "varname"
-		expose "varname, varcaption, varhelp, vartype, varvalue, vardefault, categoria, userenable, varinput"
-		//: title "Categoría" note "Categoría de la variable (varcategory), por su id."
-		@"ref_varcat" as "categoria" : "id, caption"
-		{
-			key "id"
-		}
+		expose "varname, varcaption, varhelp, vartype, varvalue, vardefault, userenable, varinput"
+		// ref_varcat: id (texto) de la categoría (varcategory). Como referencia se lee bien, pero update revienta al
+		// resolverla («El valor 'autocode.catbas' no es numérico»): llave de texto, motor.md M5. No se expone (como columna también se toma por referencia: 207 al guardar).
 		protected "varname" on update
 		protected "varcaption" on update
 		protected "varhelp" on update
 		protected "vartype" on update
 		protected "vardefault" on update
-		protected "categoria" on update
 		protected "userenable" on update
 		protected "varinput" on update
 		order "varname"
@@ -68,6 +64,8 @@ model "dbext: sistema"
 		//: title "Cancelar" note "Cancela una notificación pendiente para que ya no se envíe; cambia datos."
 		operation "cancelar" action "XB181" when "status" in ("pending")
 		{
+			// Hoy: «Solo se pueden cancelar notificaciones en estado 'pendiente'» (512). Con when responde el 203 del motor
+			// («status = sent no está en ["pending"]»): when no admite mensaje propio (motor.md, M4).
 			set "status" = "'cancelled'"
 		}
 	}

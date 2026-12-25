@@ -153,11 +153,9 @@ model "dbext: catálogos"
 	{
 		note "Serie de folios de un tipo de documento (control de folios): tipo de documento, serie, folio inicial, último folio usado, activa, fiscal, número y clave de control, ubicación, datos y formato de referencia. Las ventas, compras y demás documentos toman de aquí su siguiente folio. create, update y delete cambian datos."
 		expose "documento, serie, finicial, fultimo, activo, fiscal, numcontrol, idcontrol, datos, ubicacion, format_ref"
-		//: title "Tipo de documento" note "Tipo de documento comercial de la serie, por su id."
-		@"documento" as "documento" : "id, const"
-		{
-			key "id"
-		}
+		// Tipo de documento como número (id de cdocumentos): una referencia a EnumModel no se resuelve (motor.md, M2; con
+		// {"id": 1} guardaba 0).
+		// documento: id del tipo de documento comercial (cdocumentos) de la serie.
 		//: title "Ubicación" note "Lugar físico de la serie, por su código."
 		@"ubicacion" as "ubicacion" : "codigo, descripcion"
 		{
@@ -238,11 +236,8 @@ model "dbext: catálogos"
 	{
 		note "Configuración de un sitio o integración web de V12 (tienda, portal…): host, tipo de sitio (host_site_type) y la configuración en JSON (config). create, update y delete cambian datos."
 		expose "host, type, config"
-		//: title "Tipo de sitio" note "Tipo de sitio (host_site_type), por su id; su manifest dice qué lleva la configuración."
-		@"type" as "type" : "id, const"
-		{
-			key "id"
-		}
+		// Tipo de sitio como número (id de host_site_type): una referencia a EnumModel no se resuelve (motor.md, M2).
+		// type: id del tipo de sitio (host_site_type); su manifest dice qué lleva la configuración.
 		//: title "Configuración" note "JSON con los valores del tipo de sitio (los que pide el manifest)."
 		@"config" json
 		order "sys_pk"
@@ -322,7 +317,6 @@ model "dbext: catálogos"
 		}
 		//: title "Parámetros" note "JSON con los valores base y las marcas {{marca}}; vacío se guarda como {}."
 		@"params" json
-		default "params" = "'{}'"
 		order "name"
 		operation "list" action "XB170"
 		{
@@ -333,11 +327,15 @@ model "dbext: catálogos"
 		{
 			require "name" message "El nombre es requerido"
 			require "canal" message "El canal es requerido"
+			// vacío se guarda como {} (validateFields de hoy)
+			set "params" = "if(trim(ifnull(params, '')) = '', '{}', params)"
 		}
 		operation "update" action "XB172"
 		{
 			require "name" message "El nombre es requerido"
 			require "canal" message "El canal es requerido"
+			// vacío se guarda como {} (validateFields de hoy)
+			set "params" = "if(trim(ifnull(params, '')) = '', '{}', params)"
 		}
 		// NO DECLARABLE: hoy (notif_type.delete) si el borrado físico falla (ya tiene notificaciones programadas) lo marca
 		// borrado (sys_deleted = 1). delete admite un solo modo (falta en el motor, igual que catbas.agente): se declara el físico.
