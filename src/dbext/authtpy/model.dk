@@ -97,6 +97,9 @@ module "model"
           do dbr.apps.action.pre("XB21")
           do dbr.begin(db)
 
+          // Un alta no reemplaza un tipo vigente (type.register sí lo actualiza, para los instaladores); uno dado de baja se revive
+          if dbr.num(db,"select count(*) from sys_auth_tpy where id=@id and ifnull(sys_deleted,0)=0",data) > 0 { do rise_error(500,"Entrada duplicada, ya existe un tipo de autorización con la clave: "+@@(data,"$id")) }
+
           ref result = save(db,params,data)
 
           do dbr.apps.action.pos(result)
