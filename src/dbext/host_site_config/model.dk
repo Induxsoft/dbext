@@ -131,8 +131,26 @@ module ""
     }
     delete::&db,&params
     {
-        do dbr.apps.action.grant("XB213")
-        return entity.delete(db,params)
+        @use_transaction = @false
+
+        do dbr.apps.action.pre("XB213")
+        do dbr.begin(db)
+
+        do entity.delete(db,params)
+
+        do dbr.apps.action.pos(@null)
+        do dbr.commit(db)
+        do dbr.apps.action.ext(@null)
+
+        return @null
+
+        exception
+        {
+            do errordet(@false)
+            if dbr.in_transaction(db){ do dbr.rollback(db) }
+            do dbr.apps.action.log()
+            do rise_error(last_error_code(),last_error())
+        }
     }
 
     point @blank to blank
@@ -140,5 +158,6 @@ module ""
     point @read to read
     point @create to create
     point @update to update
+    point @delete to delete
 
 }
