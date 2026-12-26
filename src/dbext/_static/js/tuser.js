@@ -57,6 +57,15 @@ var tuser =
     },
     beforeSubmitForm(e)
     {
+        const pwd1 = document.querySelector('#pwd1');
+        const pwd_confirm1 = document.querySelector('#pwd_confirm1');
+        if (pwd1 && pwd_confirm1 && !tuser.validePwd(pwd1.value, pwd_confirm1.value, document.querySelector('#pwdMessage1')))
+        {
+            e.preventDefault();
+            alert("Las contraseñas no coinciden");
+            return;
+        }
+
         let input_groups = document.querySelector('#inputGroups');
         let cl_user_groups = document.querySelector('#cl_user_groups');
 
