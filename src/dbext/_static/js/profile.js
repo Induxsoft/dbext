@@ -120,8 +120,8 @@ var profile =
 
             groupInfo.innerHTML = `
                 <div class="group-box-info"><small class="fw-5">ID</small><p class="m-0">${data.groupid??''}</p></div>
-                <div class="group-box-info"><small class="fw-5">ID</small><p class="m-0">${data.description??''}</p></div>
-                <div class="group-box-info"><small class="fw-5">ID</small><p class="m-0">${data.notes??''}</p></div>
+                <div class="group-box-info"><small class="fw-5">Descripción</small><p class="m-0">${data.description??''}</p></div>
+                <div class="group-box-info"><small class="fw-5">Notas</small><p class="m-0">${data.notes??''}</p></div>
             `;
             this.setProfileData((data.sitem_profile??[]));
         }
@@ -145,6 +145,9 @@ var profile =
     getGroupProfileInfo(group)
     {
         let endpoint = this.url.replace('@id',group.sys_pk);
+
+        // Lo que se cambió y se descartó era de otro grupo: no debe guardarse en este
+        this.array_change=[];
 
         InduxsoftCrudlModel.InvokeService(endpoint, null,
             success => { 
