@@ -78,7 +78,7 @@ module "model"
         deleted = @false
 
         do dbr.execute(db, "DELETE FROM profile WHERE usergroup=@_entity_id;", params)
-        do dbr.execute(db, "DELETE FROM user_usergroup_ WHERE groups=@_entity_id;", params)
+        do dbr.execute(db, "DELETE FROM user_usergroup_ WHERE `groups`=@_entity_id;", params)
         
         codeblock "Intentar eliminación física"
         {
