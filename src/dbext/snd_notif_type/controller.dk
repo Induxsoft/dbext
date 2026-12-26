@@ -1,0 +1,13 @@
+#include "dkli.dkh"
+#!
+module "Tipos de notificación, la lista con la vista común de webshell"
+{
+	/*
+		- Lista: la consulta de hoy (model.dk), que ya responde {data, itemactions…}, con ?search= por nombre o canal.
+		- La captura (form.dk) conserva su forma: al elegir el canal se vuelve a pintar con los controles que genera el manifiesto de su
+		  proveedor, y sus valores van juntos en params.
+	*/
+	#include "../_lib/mercurio.dkh"
+
+	do dbextM.lista("dbext.tipo_notificacion", "Tipos de notificación")
+}

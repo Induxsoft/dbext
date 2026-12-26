@@ -20,7 +20,6 @@ module "config"
     @CSS_GLOBALVAR = "/$/dbext/css/globalvar.css"
     @CSS_MAIN = "/$/dbext/css/main.css"
     @JS_AUTHBOX="/$/dbext/js/authbox.js"
-    @JS_COMM = "/$/dbext/js/comm.js"
     @JS_DETUSR = "/$/dbext/js/detusr.js"
 
     @URL_BUSCAR_USUARIO = "/!/dbext/detusr/?_view=search-usr&search=@search"

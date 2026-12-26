@@ -1,0 +1,55 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.tipo_notificacion",
+ "title": "Tipos de notificación",
+ "item_type": "DET0BF",
+ "list": {
+  "container": "container",
+  "source": "data",
+  "filters_bar": true,
+  "search_param": "search",
+  "search_placeholder": "Buscar por nombre o canal...",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   {
+    "caption": "Notificaciones",
+    "href": "/!/dbext/snd-scheduled-notif/"
+   }
+  ],
+  "main": [
+   "XB171",
+   "XB172",
+   "XB173"
+  ],
+  "table": {
+   "table_footer": "Mostrando los primeros # registros"
+  },
+  "columns": [
+   {
+    "field": "name",
+    "caption": "Nombre",
+    "extra": true
+   },
+   {
+    "field": "description",
+    "caption": "Descripción",
+    "extra": true
+   },
+   {
+    "field": "channel",
+    "caption": "Canal",
+    "extra": true
+   },
+   {
+    "field": "active",
+    "caption": "Activo",
+    "extra": true
+   }
+  ]
+ }
+}

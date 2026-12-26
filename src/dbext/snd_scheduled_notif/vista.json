@@ -1,0 +1,93 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.notificacion_programada",
+ "title": "Notificaciones programadas",
+ "item_type": "DET0C0",
+ "list": {
+  "container": "container",
+  "source": "data",
+  "period": {
+   "mode": "range"
+  },
+  "search_param": "search",
+  "search_placeholder": "Buscar por destinatario...",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "filters": [
+   {
+    "name": "status",
+    "caption": "Todos los estados",
+    "options": [
+     {
+      "value": "pending",
+      "caption": "Pendiente"
+     },
+     {
+      "value": "sent",
+      "caption": "Enviado"
+     },
+     {
+      "value": "failed",
+      "caption": "Fallido"
+     },
+     {
+      "value": "cancelled",
+      "caption": "Cancelado"
+     }
+    ]
+   },
+   {
+    "name": "notif_type",
+    "caption": "Todos los tipos",
+    "list": "snd_notif_type",
+    "value": "sys_pk",
+    "text": "name",
+    "no_all": true
+   }
+  ],
+  "buttons": [
+   {
+    "caption": "Configuraciones",
+    "href": "/!/dbext/snd-notif-type/"
+   },
+   {
+    "caption": "Cancelar",
+    "click": "snd_scheduled_notif.cancelar()",
+    "id": "btn-cancel"
+   }
+  ],
+  "table": {
+   "table_footer": "Mostrando los primeros # registros"
+  },
+  "columns": [
+   {
+    "field": "notif_type",
+    "caption": "Tipo",
+    "extra": true
+   },
+   {
+    "field": "recipient_name",
+    "caption": "Destinatario",
+    "extra": true
+   },
+   {
+    "field": "scheduled_for",
+    "caption": "Programada para",
+    "extra": true
+   },
+   {
+    "field": "status_label",
+    "caption": "Estado",
+    "extra": true
+   }
+  ],
+  "scripts": [
+   "/$/dbext/js/snd_scheduled_notif.js"
+  ],
+  "script": "snd_scheduled_notif.init('tbl_snd_scheduled_notif');"
+ }
+}

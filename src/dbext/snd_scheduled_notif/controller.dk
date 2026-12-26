@@ -1,0 +1,60 @@
+#include "dkli.dkh"
+#!
+module "Notificaciones programadas, la lista con la vista común de webshell"
+{
+	/*
+		Lista de la función de hoy (model.dk) con sus filtros: estado, tipo, fecha y destinatario. La fecha llega en fi y ff o, desde la
+		vista común, en fdr_* (rango, mes o últimos días); sin nada, de hoy a un mes, como hoy. Solo se consulta y se cancela una
+		pendiente (XB181, _static/js/snd_scheduled_notif.js).
+	*/
+	#include "../_lib/mercurio.dkh"
+
+	sndM.num::&params, nombre, omision
+	{
+		v = val(field.dstr(params, nombre, ""))
+		if v <= 0 { return omision }
+		return v
+	}
+
+	sndM.list::&db, &params
+	{
+		modo = trim(field.dstr(params, "fdr_mode", ""))
+		hoy = ndatetime.now()
+		switch modo
+		{
+			case "range"
+			{
+				// las dos vacías: como al entrar (la vista común no puede mostrar un rango sin fechas)
+				if trim(field.dstr(params, "fdr_from", "") + field.dstr(params, "fdr_to", "")) == "" { modo = "" }
+				else
+				{
+					params<"fi">: field.dstr(params, "fdr_from", "")
+					params<"ff">: field.dstr(params, "fdr_to", "")
+				}
+			}
+			case "month"
+			{
+				a = sndM.num(params, "fdr_year", ndatetime.year(hoy))
+				m = sndM.num(params, "fdr_month", ndatetime.month(hoy))
+				d = ndatetime.fromstr(str(a) + "-" + format(m, "00") + "-01", "yyyy-MM-dd")
+				params<"fi">: ndatetime.tostr(d, "yyyy-MM-dd")
+				params<"ff">: ndatetime.tostr(ndatetime.add(ndatetime.add(d, 1, "m"), -1, "d"), "yyyy-MM-dd")
+			}
+			case "lastdays"
+			{
+				params<"fi">: ndatetime.tostr(ndatetime.add(hoy, -1 * sndM.num(params, "fdr_range", 30), "d"), "yyyy-MM-dd")
+				params<"ff">: ndatetime.tostr(hoy, "yyyy-MM-dd")
+			}
+		}
+		ref res = entity.list(db, params)
+		if modo == ""
+		{
+			params<"fdr_mode">: "range"
+			params<"fdr_from">: field.dstr(params, "fi", "")
+			params<"fdr_to">: field.dstr(params, "ff", "")
+		}
+		return res
+	}
+
+	if dbextM.lista("dbext.notificacion_programada", "Notificaciones programadas") { point @list to sndM.list }
+}
