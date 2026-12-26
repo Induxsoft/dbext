@@ -12,6 +12,13 @@ module "Usuarios, la lista común (vista.json → list) con la importación por 
 	#include "dbr.dkh"
 	#include "batch.v12.dkl"
 	#include "../config.dk"
+
+	// Todo dentro de un elemento raíz, como mxcfdi/emision/lista.dk: con la lista común y el div de la importación como dos raíces,
+	// la página mostraba «< >» (un elemento sin nombre que los envolvía) arriba de la lista
+	#$
+	div(id="tuser_lista")
+	{
+	#!
 	#include "../../webshell/_lib/mercurio/list.dk"
 
 	do @context.begin(@crud_context)
@@ -52,4 +59,6 @@ module "Usuarios, la lista común (vista.json → list) con la importación por 
 	}
 	#!
 	do @context.end()
+	#$
+	}
 }

@@ -9,7 +9,7 @@ module "config"
     @endpoint_induxsoft_auth_fromv12 = "https://api.induxsoft.net/auth/from-v12/"
     
     // _STATIC: ?v= con la versión de dbext (rompe la caché al actualizar); igual a "version" de pack.manifest
-    @DBEXT_RES_VER = "1.10.1"
+    @DBEXT_RES_VER = "1.10.2"
     @JS_MAIN = "/$/dbext/js/main.js?v=" + @DBEXT_RES_VER
     @JS_USER = "/$/dbext/js/user.js?v=" + @DBEXT_RES_VER
     @JS_TUSER = "/$/dbext/js/tuser.js?v=" + @DBEXT_RES_VER

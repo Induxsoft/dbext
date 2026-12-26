@@ -126,7 +126,7 @@ module "list.dk"
         }
         section(id="bottom_area")
         {
-            script(src="/$/dbext/js/userfields.editor.js?v=1.10.1"){""}
+            script(src="/$/dbext/js/userfields.editor.js?v=1.10.2"){""}
             script(type="application/json" id="uf_inicio"){$"#<datos>"}
             script(type="text/javascript")
             {$'
