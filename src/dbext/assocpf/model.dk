@@ -41,6 +41,9 @@ module ":assoc"
         do dbr.begin(db)
 
         do validateData(data)
+        // Los registros que vienen de R5 traen sys_recver nulo y así no se podían guardar (v12_qa T032)
+        do dbr.execute(db, "UPDATE tuser SET sys_recver=0 WHERE sys_recver IS NULL AND sys_pk=@_entity_id;", params)
+        if field.exist(data,"sys_recver") { data<"sys_recver">: @@(data,"#sys_recver") }
         ref entity = entity.update(db,params,data)
         entity<"message"> : "Perfil asociado"
 
