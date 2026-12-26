@@ -1,0 +1,115 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.solicitud_autorizacion",
+ "title": "Solicitudes de autorización",
+ "list": {
+  "container": "container p-0",
+  "source": "data",
+  "actions": false,
+  "hidden": [
+   "send",
+   "copy",
+   "csv"
+  ],
+  "filters_bar": true,
+  "filters": [
+   {
+    "name": "s",
+    "title": "Estado de las solicitudes",
+    "no_all": true,
+    "default": "p1",
+    "options": [
+     {
+      "value": "p1",
+      "caption": "Pendientes"
+     },
+     {
+      "value": "a1",
+      "caption": "Autorizadas"
+     },
+     {
+      "value": "r1",
+      "caption": "Rechazadas"
+     },
+     {
+      "value": "c1",
+      "caption": "Canceladas"
+     },
+     {
+      "value": "e1",
+      "caption": "Error"
+     }
+    ]
+   }
+  ],
+  "columns": [
+   {
+    "field": "text",
+    "caption": "Transacción",
+    "extra": true
+   },
+   {
+    "field": "operation",
+    "caption": "Operación",
+    "extra": true
+   },
+   {
+    "field": "transid",
+    "caption": "ID",
+    "extra": true
+   },
+   {
+    "field": "solicitud",
+    "caption": "Solicitud",
+    "extra": true
+   },
+   {
+    "field": "solicitante",
+    "caption": "Solicitante",
+    "extra": true
+   },
+   {
+    "field": "fhop",
+    "caption": "Fecha rechazado",
+    "extra": true,
+    "when": "_rechazadas"
+   },
+   {
+    "field": "fhop",
+    "caption": "Fecha cancelado",
+    "extra": true,
+    "when": "_canceladas"
+   },
+   {
+    "field": "fhop",
+    "caption": "Fecha del error",
+    "extra": true,
+    "when": "_con_error"
+   },
+   {
+    "field": "note",
+    "caption": "Notas",
+    "extra": true
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"/!/dbext/authbox/${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Ver</a><button type=\"button\" onclick=\"auth.action(2,'${DataRow.sys_guid}')\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Rechazar</button><button type=\"button\" onclick=\"auth.action(3,'${DataRow.sys_guid}')\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Cancelar</button><button type=\"button\" onclick=\"auth.action(1,'${DataRow.sys_guid}')\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Autorizar</button></div>",
+    "when": "_pendientes"
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"/!/dbext/authbox/${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Ver</a></div>",
+    "when": "_atendidas"
+   }
+  ],
+  "scripts": [
+   "/$/dbext/js/authbox.js"
+  ]
+ }
+}

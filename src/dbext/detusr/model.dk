@@ -188,6 +188,8 @@ module "Privilegios por Tipo de Elementos de Datos.:detusr"
     {
         conditions = ""
 
+        if @@(params,"#fil_usr") > 0 { conditions = conditions + " AND t1.ref_user = @fil_usr" }
+        if not(isanyword(trim(@@(params,"$fil_det")),",*,-1,0")) { conditions = conditions + " AND t1.ref_det = @fil_det" }
         if trim(@@(params,"$fil_text")) != "" {
             conditions = conditions + "
             AND (t1.detinfo LIKE CONCAT('%',@fil_text,'%')

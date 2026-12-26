@@ -69,7 +69,6 @@ module ""
                     div(class="col-md-4")
                     {
                         label(class="" "for"=""){"Tipo:"}
-                        // input(class="form-control" type="" name="type" value="#<@('$./type')>" required="" readonly="")
                         #!
                         do uie.dbSelect(types)
                         #$
@@ -87,7 +86,8 @@ module ""
                         }
                         else
                         {
-                            ref config=@("&./config")//from.json(field.dstr(@("&."),"config","{}"))
+                            // Controles del manifiesto del tipo de sitio, con los valores guardados
+                            ref config=@("&./config")
                             ref @control_params=@("&./values")
 
                             if isnull(config)  || @count(list.create_from_fields(config)) < 1

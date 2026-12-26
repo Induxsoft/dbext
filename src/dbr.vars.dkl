@@ -203,13 +203,55 @@ module "Variables alojadas en la base de datos :dbr.vars"
         sql = sql + ";"
         return dbr.execute(db, sql, data)
     }
+    // Datos regionales de una base ya instalada: ni el tipo de cambio de una divisa se regresa al del paquete, ni vuelven
+    // los estados y ciudades de México si se quitaron al ponerle otro país (v12admin/bin/region.dkl).
+    // En una base nueva (tabla vacía) no aplica. Devuelve {skip: "divisa" | "edoprov" | "ciudad" | "", mex, codes, unknown}
+    regional_rules::&db,tname
+    {
+        new rules { @"skip": "" }
+        t = tolower(trim(tname))
+        if not(isanyword(t,"divisa,edoprov,ciudad")) { return rules }
+        if dbr.num(db,"SELECT COUNT(*) FROM "+t,@null) < 1 { return rules }
+        if t == "divisa"
+        {
+            new codes {}
+            ref current = dbr.list(db,"SELECT codigo FROM divisa",@null)
+            for i = 0; i < list.count(current) { codes<"c_"+@@(list.obj(current,i),"$codigo")>: 1 }
+            rules<"codes*">: codes
+            rules<"skip">: t
+            return rules
+        }
+        mex = dbr.num(db,"SELECT IFNULL(MAX(sys_pk),0) FROM pais WHERE codigo = 'MEX'",@null)
+        if mex < 1 { return rules }
+        if dbr.num(db,"SELECT COUNT(*) FROM edoprov WHERE ipais = "+str(mex),@null) > 0 { return rules }
+        // Los estados de México ya no están: se quitaron
+        if dbr.num(db,"SELECT COUNT(*) FROM edoprov",@null) < 1 { return rules }
+        rules<"mex">: mex
+        rules<"unknown">: dbr.num(db,"SELECT IFNULL(MAX(sys_pk),0) FROM edoprov WHERE codigo = '000'",@null)
+        rules<"skip">: t
+        return rules
+    }
+    regional_skip::&rules,&record
+    {
+        switch @@(rules,"$skip")
+        {
+            case "divisa" { return field.exist(rules,"codes/c_"+@@(record,"$codigo")) }
+            case "edoprov" { return @@(record,"#ipais") == @@(rules,"#mex") }
+            // Las ciudades del paquete son de México, salvo «(Desconocido)»
+            case "ciudad" { return @@(record,"#estado") != @@(rules,"#unknown") }
+        }
+        return @false
+    }
     ImportList::&db,&list,tname
     {
         inserts = 0
+        ref rules = regional_rules(db,tname)
 
         for m = 0; m < list.count(list)
         {
             ref record = list.obj(list,m)
+            skip = @false
+            if @@(rules,"$skip") != "" { skip = regional_skip(rules,record.caseinsensitive(record)) }
             ref fields = list.create_from_fields(record)    
             
             for n = 0; n < list.count(fields)
@@ -219,8 +261,11 @@ module "Variables alojadas en la base de datos :dbr.vars"
 
                 if value=="\\N" || value=="\\0" || value=="NULL" { do field.remove(record,field) }
             }
-            do save(db,tname,record)
-            inserts = (inserts + 1)
+            if not(skip)
+            {
+                do save(db,tname,record)
+                inserts = (inserts + 1)
+            }
 
             exception{ if not(contains(last_error(),"Duplicate entry")){ do print(last_error()) } }
         }

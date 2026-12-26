@@ -1,0 +1,27 @@
+#include "dkli.dkh"
+#!
+module "Bandeja de autorizaciones, la lista con la vista común de webshell"
+{
+	/*
+		- Lista: la consulta de hoy (model.dk): solo las solicitudes de los grupos del usuario de la sesión, por estado (?s=). Las
+		  pendientes se autorizan, rechazan o cancelan ahí mismo; las rechazadas, canceladas y con error muestran su fecha.
+		- La solicitud (form.dk) conserva su forma: la pinta el programa DKL del tipo de autorización (su campo «View»).
+		- No hay elemento del DDM a propósito: sin el usuario de la sesión en el filtro se verían las de todos los grupos.
+	*/
+	#include "../_lib/mercurio.dkh"
+
+	authboxM.list::&db, &params
+	{
+		ref r = dbextM.renglones(list(db, params), "")
+		s = trim(field.dstr(params, "s", ""))
+		// qué columnas salen (when de vista.json)
+		r<"_pendientes">: if(s == "" || s == "p1", 1, 0)
+		r<"_atendidas">: if(s == "" || s == "p1", 0, 1)
+		r<"_canceladas">: if(s == "c1", 1, 0)
+		r<"_con_error">: if(s == "e1", 1, 0)
+		r<"_rechazadas">: if(s == "" || isanyword(s, "p1,a1,c1,e1"), 0, 1)
+		return r
+	}
+
+	if dbextM.lista("dbext.solicitud_autorizacion", "Solicitudes de autorización") { point @list to authboxM.list }
+}

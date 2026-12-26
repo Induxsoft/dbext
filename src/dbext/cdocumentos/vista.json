@@ -1,0 +1,66 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.tipo_documento",
+ "title": "Tipos de documentos comerciales",
+ "item_type": "DET0C4",
+ "list": {
+  "container": "container",
+  "source": "data",
+  "filters_bar": true,
+  "search_param": "search",
+  "search_placeholder": "Buscar ...",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "table": {
+   "table_footer": "Mostrando los primeros # registros"
+  },
+  "columns": [
+   {
+    "field": "id",
+    "caption": "ID"
+   },
+   {
+    "field": "const",
+    "caption": "Descripción"
+   }
+  ]
+ },
+ "form": {
+  "container": "container",
+  "controls": "regular",
+  "title": "Documento comercial",
+  "exit": "../",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   "save"
+  ],
+  "sections": [
+   {
+    "class": "gx-1 gx-sm-2 gx-md-3 gx-lg-4",
+    "fields": [
+     {
+      "field": "id",
+      "caption": "ID",
+      "col": "col-3 col-md-3 col-lg-2"
+     },
+     {
+      "field": "const",
+      "caption": "Descripción",
+      "col": "col-9 col-md-6 col-lg-4",
+      "placeholder": "cNuevo_documento"
+     }
+    ]
+   }
+  ],
+  "script": "/$/dbext/js/dbext.catalogos.js"
+ }
+}

@@ -1,0 +1,14 @@
+#include "dkli.dkh"
+#!
+module "Formatos de impresión, la lista con la vista común de webshell"
+{
+	/*
+		sys_formato no tiene elemento en el DDM (la hoja XSLT se sube y se registra en el servicio de PDF): la lista toma la consulta de
+		hoy (Formatos.listar) y la captura conserva su forma (form.dk), que sube un archivo y marca en qué documentos y series se usa.
+	*/
+	#include "../_lib/mercurio.dkh"
+
+	formatosM.list::&db, &params { return dbextM.renglones(Formatos.listar(db, params), "") }
+
+	if dbextM.lista("dbext.formato", "Formatos de impresión") { point @list to formatosM.list }
+}

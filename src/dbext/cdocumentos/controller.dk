@@ -1,0 +1,60 @@
+#include "dkli.dkh"
+#!
+module "Tipos de documentos comerciales, elemento dbext.tipo_documento con las vistas comunes de webshell"
+{
+	/*
+		La llave es el id que se captura (no hay sys_pk) y el elemento no puede dar de alta (dkl-ddm: M1), así que lista, lectura, alta
+		(XB201), cambio (XB202) y baja (XB203) son las de hoy (model.dk). Para la vista común, el id va también como sys_pk.
+	*/
+	#include "../../webshell/_lib/mercurio/catalog.dkh"
+	#include "../_lib/mercurio.dkh"
+
+	cdocumentosM.list::&db, &params
+	{
+		ref r = entity.list(db, params)
+		ref l = ifnull(@@(r, "&data"), list.create())
+		for i = 0; i < list.count(l)
+		{
+			ref o = list.obj(l, i)
+			o<"sys_pk">: @@(o, "#id")
+		}
+		return r
+	}
+
+	cdocumentosM.read::&db, &params
+	{
+		ref d = entity.read(db, params)
+		if not(isnull(d)) { d<"sys_pk">: @@(d, "#id") }
+		return d
+	}
+
+	cdocumentosM.create::&db, &params, &data
+	{
+		do dbextM.alta(params)
+		return entity.create(db, params, data)
+	}
+
+	cdocumentosM.update::&db, &params, &data
+	{
+		do dbextM.llave(params, data, "id")
+		return entity.update(db, params, data)
+	}
+
+	@elem_models = "_ddm/catalogos.ddm"
+	new ops
+	{$$
+		"create": {"action": "XB201", "requires": [{"fields": ["id"], "message": "El identificador (id) es requerido."}, {"fields": ["const"], "message": "La descripción (const) es requerido."}]},
+		"update": {"action": "XB202", "requires": [{"fields": ["const"], "message": "La descripción (const) es requerido."}]}
+	$$}
+	if dbextM.pantalla("dbext.tipo_documento", ops)
+	{
+		point @list to cdocumentosM.list
+		point @read to cdocumentosM.read
+		point @blank to mview.blank
+	}
+	if dbextM.de_vista() && not(dbextM.es_get()) 
+	{
+		point @create to cdocumentosM.create
+		point @update to cdocumentosM.update
+	}
+}

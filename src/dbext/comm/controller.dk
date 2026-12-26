@@ -1,21 +1,39 @@
 #include "dkli.dkh"
 #!
-module "controller"
+module "Canales de comunicación, la lista con la vista común de webshell"
 {
-    switch @@(@http_context,"$request/get/_view")
-    {
-        case "proveedor"
-        {
-            @table_name = "snd_provider"
-            point @list to buscar_proveedor
-            break
-        }
-        case "light_provider"
-        {
-            @table_name = "snd_channel"
-            point @update to update_light_channel
-            point @read to read_light_channel
-            break
-        }
-    }
+	/*
+		- Lista: la consulta de hoy (model.dk). Un proveedor sin pantalla propia se edita con la genérica (light_provider), que
+		  setUrlFormChannel deja en la dirección de cada renglón. «Agregar» pide el proveedor y el nombre (_static/js/comm.js).
+		- ./<id>/light_provider/ (form.dk) conserva su forma: sus controles los genera el manifiesto del proveedor.
+		- El elemento dbext.canal es de solo consulta: alta, cambio y borrado son las funciones de hoy (XB81 a XB83).
+	*/
+	#include "../_lib/mercurio.dkh"
+	#include "lib.dk"
+
+	commM.list::&db, &params
+	{
+		ref res = list(db, params)
+		ref canales = ifnull(@@(res, "&channels"), list.create())
+		do setUrlFormChannel(canales)
+		return dbextM.renglones(canales, "")
+	}
+
+	switch @@(@http_context,"$request/get/_view")
+	{
+		case "proveedor"
+		{
+			@table_name = "snd_provider"
+			point @list to buscar_proveedor
+			break
+		}
+		case "light_provider"
+		{
+			@table_name = "snd_channel"
+			point @update to update_light_channel
+			point @read to read_light_channel
+			break
+		}
+	}
+	if dbextM.lista("dbext.canal", "Canales de comunicación") { point @list to commM.list }
 }

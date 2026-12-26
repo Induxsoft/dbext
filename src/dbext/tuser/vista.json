@@ -1,0 +1,70 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.usuario",
+ "title": "Usuarios",
+ "list": {
+  "container": "container p-0",
+  "source": "usuarios",
+  "actions": false,
+  "hidden": [
+   "send",
+   "copy",
+   "csv"
+  ],
+  "filters_bar": true,
+  "search_param": "s",
+  "search_placeholder": "Buscar",
+  "filters": [
+   {
+    "name": "fil_gpo",
+    "title": "Filtrar por grupo",
+    "caption": "Todos los grupos",
+    "all_value": "-1",
+    "list": "grupos",
+    "value": "sys_pk",
+    "text": "description"
+   }
+  ],
+  "buttons": [
+   {
+    "caption": "Importar",
+    "click": "batch.elegir()",
+    "id": "btn_run_program"
+   },
+   {
+    "caption": "Agregar",
+    "href": "/!/dbext/tuser/_new/"
+   }
+  ],
+  "table": {
+   "table_footer": "Mostrando los primeros # Usuarios ordenados por ID."
+  },
+  "columns": [
+   {
+    "field": "userid",
+    "caption": "User ID",
+    "extra": true
+   },
+   {
+    "field": "username",
+    "caption": "Nombre",
+    "extra": true
+   },
+   {
+    "field": "grupos",
+    "caption": "Grupo(s)",
+    "extra": true
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"/!/dbext/tuser/${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+   }
+  ],
+  "scripts": [
+   "/$/dbext/js/tuser.js"
+  ]
+ }
+}

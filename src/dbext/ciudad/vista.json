@@ -1,0 +1,101 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.ciudad",
+ "title": "Ciudades",
+ "list": {
+  "container": "container-lg",
+  "source": "data",
+  "actions": false,
+  "buttons": [
+   {
+    "caption": "Agregar",
+    "href": "./_new/"
+   }
+  ],
+  "hidden": [
+   "send",
+   "copy",
+   "csv"
+  ],
+  "filters_bar": true,
+  "search_param": "s",
+  "search_placeholder": "Buscar",
+  "table": {
+   "table_footer": "Mostrando las primeras # Ciudades ordenadas por código."
+  },
+  "columns": [
+   {
+    "field": "codigo",
+    "caption": "Código"
+   },
+   {
+    "field": "nombre",
+    "caption": "Nombre"
+   },
+   {
+    "field": "estado",
+    "caption": "Estado"
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/${DataRow._qs ?? ''}\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+   }
+  ],
+  "exit": "/!/dbext/edoprov/",
+  "print_title": "Informe general de Ciudades",
+  "scripts": [
+   "/$/dbext/js/dbext.regiones.js"
+  ]
+ },
+ "form": {
+  "container": "container",
+  "title": {
+   "new": "Agregar Ciudad",
+   "edit": "Editar Ciudad"
+  },
+  "exit": "../",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   "save"
+  ],
+  "sections": [
+   {
+    "fields": [
+     {
+      "field": "codigo",
+      "caption": "Código",
+      "col": "col-sm-3"
+     },
+     {
+      "field": "nombre",
+      "caption": "Nombre",
+      "col": "col-sm-7"
+     },
+     {
+      "field": "codigotel",
+      "caption": "Código de área",
+      "col": "col-sm-2"
+     },
+     {
+      "field": "estado",
+      "caption": "Estado",
+      "col": "col-12",
+      "control": "select",
+      "list": "estados",
+      "value": "sys_pk",
+      "text": "nombre"
+     }
+    ]
+   }
+  ],
+  "script": "/$/dbext/js/dbext.regiones.js"
+ }
+}

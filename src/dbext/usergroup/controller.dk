@@ -1,6 +1,59 @@
 #include "dkli.dkh"
 #!
-module "controller"
+module "Grupos de usuarios, elemento dbext.grupo_usuarios con las vistas comunes de webshell"
 {
-    
+	/*
+		En el DDM el grupo es de solo consulta (es seguridad: los agentes no lo escriben) y así sigue. Aquí la lista, la lectura, el
+		alta (XB71), el cambio (XB72) y la baja (XB73, que quita su perfil y sus usuarios) son las funciones de hoy (model.dk); la
+		vista común solo las pinta. «Esquema de seguridad» abre la pantalla de perfiles del grupo (_static/js/usergroup.js).
+	*/
+	#include "../../webshell/_lib/mercurio/catalog.dkh"
+	#include "../_lib/mercurio.dkh"
+
+	usergroupM.list::&db, &params { return dbextM.renglones(list(db, params), "") }
+
+	// Los nombres de columna salen como están en la base (en las antiguas, con mayúsculas): la vista los busca en minúsculas
+	usergroupM.read::&db, &params
+	{
+		ref g = record.caseinsensitive(read(db, params))
+		new d
+		{
+			@"sys_pk": @@(g, "#sys_pk")
+			@"sys_recver": @@(g, "#sys_recver")
+			@"groupid": @@(g, "$groupid")
+			@"description": @@(g, "$description")
+			@"notes": @@(g, "$notes")
+		}
+		return d
+	}
+
+	usergroupM.create::&db, &params, &data
+	{
+		do dbextM.alta(params)
+		return create(db, params, data)
+	}
+
+	usergroupM.update::&db, &params, &data
+	{
+		do dbextM.llave(params, data, "sys_pk")
+		return update(db, params, data)
+	}
+
+	@elem_models = "_ddm/seguridad.ddm"
+	new ops
+	{$$
+		"create": {"action": "XB71", "requires": [{"fields": ["groupid"], "message": "Indique el nombre (ID) del grupo."}, {"fields": ["description"], "message": "Indique la descripción del grupo."}]},
+		"update": {"action": "XB72", "requires": [{"fields": ["groupid"], "message": "Indique el nombre (ID) del grupo."}, {"fields": ["description"], "message": "Indique la descripción del grupo."}]}
+	$$}
+	if dbextM.pantalla("dbext.grupo_usuarios", ops)
+	{
+		point @list to usergroupM.list
+		point @read to usergroupM.read
+		point @blank to mview.blank
+	}
+	if dbextM.de_vista() && not(dbextM.es_get()) 
+	{
+		point @create to usergroupM.create
+		point @update to usergroupM.update
+	}
 }

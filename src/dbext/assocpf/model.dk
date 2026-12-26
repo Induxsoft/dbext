@@ -6,7 +6,10 @@ module ":assoc"
 
     @table_name = "tuser"
     @keyfield = "sys_pk"
+    // Solo el perfil asociado: nada más del usuario entra ni sale por aquí
+    @update_fields = "sys_recver,induxsoft_identifier,induxsoft_token"
     @update_exclude_fields = "sys_pk,sys_guid,sys_dtcreated,sys_user"
+    @read_query = "SELECT sys_pk, sys_recver, userid, username, induxsoft_identifier, induxsoft_token FROM tuser WHERE sys_pk = @_entity_id LIMIT 1"
     do errordet(@false)
 
     NotImplemented1::&db,&params
@@ -24,7 +27,7 @@ module ":assoc"
         
         iuser = dbr.num(db,"select ifnull(iuser,0) from sys_session where sys_guid = @ids and not ifnull(sys_deleted,0)",user)
         if iuser < 1 { do rise_error(590,"Sesión inválida.") }
-        params<"_entity_id"> : iuser
+        params<"_entity_id"> : str(iuser)
 
         return entity.read(db,params)
     }
@@ -32,9 +35,15 @@ module ":assoc"
     function setInduxsoftProfile(&db,&params,&data)
     {
         @use_transaction = @false
+
+        // Siempre el usuario de la sesión, no el que diga la dirección
+        ref mine = getUser(db,params)
         do dbr.begin(db)
 
         do validateData(data)
+        // Los registros que vienen de R5 traen sys_recver nulo y así no se podían guardar (v12_qa T032)
+        do dbr.execute(db, "UPDATE tuser SET sys_recver=0 WHERE sys_recver IS NULL AND sys_pk=@_entity_id;", params)
+        if field.exist(data,"sys_recver") { data<"sys_recver">: @@(data,"#sys_recver") }
         ref entity = entity.update(db,params,data)
         entity<"message"> : "Perfil asociado"
 

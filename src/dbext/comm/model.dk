@@ -163,14 +163,14 @@ module "model"
     {
         @use_transaction = @false
 
-        //do dbr.apps.action.pre("XB82")
+        do dbr.apps.action.pre("XB82")
         do dbr.begin(db)
 
         ref result = create_update(db,params,data)
 
-        //do dbr.apps.action.pos(result)
+        do dbr.apps.action.pos(result)
         do dbr.commit(db)
-        //do dbr.apps.action.ext(result)
+        do dbr.apps.action.ext(result)
 
         return result
 
@@ -178,13 +178,15 @@ module "model"
         {
             do errordet(@false)
             if dbr.in_transaction(db){ do dbr.rollback(db) }
-            //do dbr.apps.action.log()
+            do dbr.apps.action.log()
             do rise_error(last_error_code(),last_error())
         }
     }
 
     function read_light_channel(&db,&params)
     {
+        do dbr.apps.action.grant("XB80")
+
         sql = "
             SELECT c.sys_pk, c.sys_recver, c.name _name, p.manifest
             FROM snd_channel c

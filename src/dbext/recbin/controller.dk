@@ -1,7 +1,11 @@
 #include "dkli.dkh"
 #!
-module "RecbinController"
+module "Papelera de reciclaje"
 {
+	/*
+		Conserva su forma (D119): las columnas de la lista son las que devuelva la consulta de cada tipo de elemento (qbrowser de
+		recycle_bin), y la vista común pide columnas declaradas. Restaurar (XB151) y eliminar (XB152) ejecutan el SQL de ese tipo.
+	*/
     point @list to recbin.list
     point @read to recbin.NotImplemented1
     point @blank to recbin.NotImplemented1

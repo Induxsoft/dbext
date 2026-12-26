@@ -1,0 +1,63 @@
+#include "dkli.dkh"
+#!
+module "Estados o provincias, elemento dbext.estado con las vistas comunes de webshell"
+{
+	/*
+		- Lista: la consulta de hoy (model.dk), con ?pais= (se llega eligiendo un país) y ?s=.
+		- Formulario: lee y guarda por el elemento; ?p= es el país desde el que se llegó: se propone en un alta y a él se regresa.
+		- En JSON, todo responde model.dk. Lo que se conserva de la dirección lo pone _static/js/dbext.regiones.js.
+	*/
+	#include "../../webshell/_lib/mercurio/catalog.dkh"
+	#include "../_lib/mercurio.dkh"
+
+	edoprovM.list::&db, &params
+	{
+		p = dbextM.id(params, "pais")
+		ref r = dbextM.renglones(edoprov.list(db, params), ifstr(p != "", "?p=" + p, ""))
+		if p != ""
+		{
+			ref l = @@(r, "&data")
+			for i = 0; i < list.count(l)
+			{
+				ref o = list.obj(l, i)
+				o<"_pais">: p
+			}
+		}
+		return dbextM.titulos(db, r)
+	}
+
+	edoprovM.listas::&db, &d
+	{
+		new l { @"paises*": dbr.list(db, "select sys_pk, nombre from pais order by nombre;", @null) }
+		d<"_listas*">: l
+		return d
+	}
+
+	edoprovM.read::&db, &params
+	{
+		ref d = elem.crudl.read(db, params)
+		if dbextM.html() { do edoprovM.listas(db, d) }
+		return d
+	}
+
+	edoprovM.blank::&db, &params
+	{
+		ref d = mview.blank(db, params)
+		if not(dbextM.html()) { return d }
+		p = dbextM.id(params, "p")
+		if p != ""
+		{
+			new pais { @"sys_pk": val(p) }
+			d<"pais*">: pais
+		}
+		return edoprovM.listas(db, d)
+	}
+
+	@elem_models = "_ddm/catalogos.ddm"
+	if mview.catalog("dbext.estado")
+	{
+		if dbextM.es_lista() { point @list to edoprovM.list }
+		point @read to edoprovM.read
+		point @blank to edoprovM.blank
+	}
+}

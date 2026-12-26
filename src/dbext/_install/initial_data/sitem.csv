@@ -93,3 +93,5 @@ XB210,Configuraciones de sitios,dbext.host_site_config
 XB211,Agregar configuraciones de sitios,dbext.host_site_config
 XB212,Editar configuraciones de sitios,dbext.host_site_config
 XB213,Eliminar Configuraciones de sitios,dbext.host_site_config
+dbext.install_log,Logs de instalación,dbext
+XB190,Logs de instalación y reinstalar paquetes,dbext.install_log

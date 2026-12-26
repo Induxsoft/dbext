@@ -1,0 +1,50 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.canal",
+ "title": "Canales de comunicación",
+ "list": {
+  "container": "container-fluid p-0",
+  "source": "data",
+  "actions": false,
+  "filters_bar": true,
+  "search_param": "s",
+  "search_placeholder": "Buscar ...",
+  "buttons": [
+   {
+    "caption": "Agregar",
+    "click": "comm.agregar(this)",
+    "id": "btn_add_channel"
+   }
+  ],
+  "table": {
+   "table_footer": "Mostrando los primeros # canales"
+  },
+  "columns": [
+   {
+    "field": "prov_tpy_const",
+    "caption": "Tipo",
+    "extra": true
+   },
+   {
+    "field": "prov_name",
+    "caption": "Proveedor",
+    "extra": true
+   },
+   {
+    "field": "name",
+    "caption": "Nombre del canal",
+    "extra": true
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"${DataRow.entry_point}${DataRow.sys_pk}/${DataRow.view}?exit_url_encode=LyEvZGJleHQvY29tbS8|\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+   }
+  ],
+  "scripts": [
+   "/$/dbext/js/comm.js"
+  ]
+ }
+}

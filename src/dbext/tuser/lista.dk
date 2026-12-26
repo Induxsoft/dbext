@@ -1,0 +1,55 @@
+#include "dkli.dkh"
+#!
+module "Usuarios, la lista común (vista.json → list) con la importación por lotes"
+{
+	/*
+		La barra, el filtro por grupo, la búsqueda y la tabla los pinta webshell/_lib/mercurio/list.dk. Aquí va solo lo que la lista
+		común no tiene: el archivo de «Importar», el aviso de que se está ejecutando y los datos del trabajo por lotes
+		(users-import.dkl), que atiende _static/js/tuser.js.
+	*/
+	#include "functions.dkh"
+	#include "serialize.dkh"
+	#include "dbr.dkh"
+	#include "batch.v12.dkl"
+	#include "../config.dk"
+	#include "../../webshell/_lib/mercurio/list.dk"
+
+	do @context.begin(@crud_context)
+	ref db = @("&database")
+	new p
+	{
+		@"jobgroup": @jobgroup
+		@"program": @program_importar_users
+	}
+	ref dtProgram = batch.return_job(db, p)
+	ejecutando = @false
+	if isnull(dtProgram)
+	{
+		// Nunca se ha importado: solo el grupo de trabajos, para poder lanzarlo
+		ref dtProgram = ifnull(dbr.rec(db, "SELECT sys_pk,jg.sys_pk jp_ref FROM jobsgroup jg WHERE jg.sys_guid=@jobgroup OR jg.name=@jobgroup ", p), record.create())
+	}
+	else { ejecutando = @@(dtProgram, "#status") < 3 }
+	do batch.getConfig(db)
+
+	#$
+	div(hidden="")
+	{
+		input(type="file" id="file" name="file" accept=".csv")
+		div(class="spinner-border text-secondary #<ifstr(ejecutando,'','d-none')>" role="status" id="spinner"){span(class="visually-hidden"){$"En ejecucion..."}}
+		script
+		{$'
+			batch.url_taskman = "#<replace(@BATCH_DETAIL_PROG_TASKMAN,"{taskname}",@@(p,"$program"))>";
+			batch.id_jog = #<@@(dtProgram,"#jp_ref")>;
+			batch.program_token = "#<@@(dtProgram,"$sys_guid")>";
+			batch.program_status = #<@@(dtProgram,"#status")>;
+			batch.interval_time = #<@batch_interval_time>;
+			batch.progress_type = #<@batch_progress_type>;
+			batch.steps = #<@batch_steps>;
+			batch.job = "#<@@(dtProgram,"$sys_guid")>";
+			batch.iniciar_job = false;
+			batch.show_spinner = #<ifstr(ejecutando,"true","false")>;
+		'}
+	}
+	#!
+	do @context.end()
+}

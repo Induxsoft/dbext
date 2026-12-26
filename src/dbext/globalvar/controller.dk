@@ -1,7 +1,12 @@
 #include "dkli.dkh"
 #!
-module "controller"
+module "Variables globales"
 {
+    /*
+        Conserva su forma (D119): el árbol de categorías a la izquierda y, a la derecha, un control por variable según su tipo y su
+        varinput (selector, color, archivo, campos adicionales…), que se guardan juntos (_static/js/globalvar.js). El elemento
+        dbext.variable_global cambia una variable a la vez, sin archivos; aquí guarda model.dk (XB41 y XB42).
+    */
     switch @@(@http_context,"$request/get/_view")
     {
         case "load-values"

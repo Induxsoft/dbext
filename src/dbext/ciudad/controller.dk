@@ -1,0 +1,54 @@
+#include "dkli.dkh"
+#!
+module "Ciudades, elemento dbext.ciudad con las vistas comunes de webshell"
+{
+	/*
+		- Lista: la consulta de hoy (model.dk), con ?edo= (se llega eligiendo un estado), ?p= (su país) y ?s=.
+		- Formulario: lee y guarda por el elemento; ?edo= se propone en un alta y a ese estado se regresa.
+		- En JSON, todo responde model.dk. Lo que se conserva de la dirección lo pone _static/js/dbext.regiones.js.
+	*/
+	#include "../../webshell/_lib/mercurio/catalog.dkh"
+	#include "../_lib/mercurio.dkh"
+
+	ciudadM.list::&db, &params
+	{
+		e = dbextM.id(params, "edo")
+		ref r = dbextM.renglones(ciudad.list(db, params), ifstr(e != "", "?edo=" + e + "&p=" + dbextM.id(params, "p"), ""))
+		return dbextM.titulos(db, r)
+	}
+
+	ciudadM.listas::&db, &d
+	{
+		new l { @"estados*": dbr.list(db, "select sys_pk, codigo, nombre from edoprov order by nombre;", @null) }
+		d<"_listas*">: l
+		return d
+	}
+
+	ciudadM.read::&db, &params
+	{
+		ref d = elem.crudl.read(db, params)
+		if dbextM.html() { do ciudadM.listas(db, d) }
+		return d
+	}
+
+	ciudadM.blank::&db, &params
+	{
+		ref d = mview.blank(db, params)
+		if not(dbextM.html()) { return d }
+		e = dbextM.id(params, "edo")
+		if e != ""
+		{
+			new estado { @"sys_pk": val(e) }
+			d<"estado*">: estado
+		}
+		return ciudadM.listas(db, d)
+	}
+
+	@elem_models = "_ddm/catalogos.ddm"
+	if mview.catalog("dbext.ciudad")
+	{
+		if dbextM.es_lista() { point @list to ciudadM.list }
+		point @read to ciudadM.read
+		point @blank to ciudadM.blank
+	}
+}

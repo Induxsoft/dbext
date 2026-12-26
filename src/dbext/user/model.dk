@@ -62,7 +62,14 @@ module ":User"
         pk_user = validateSession(db,params)
         _entity_id = @@(params,"$_entity_id")
 
-        ref cdata = record.copy(data,"*")
+        // Lo que captura la pantalla; el resto de la ficha (bloqueo, clave, externo) es de XB62
+        ref cdata = record.create()
+        ref allowed = split("sys_recver,username,chk-pwd,pwd,confirm",",")
+        for i = 0; i < list.count(allowed)
+        {
+            f = list.str(allowed,i)
+            if field.exist(data,f) { cdata<f> : @@(data,"$"+f) }
+        }
 
         if parse.bool(@@(data,"$chk-pwd")) || field.exist(data,"pwd")
         {

@@ -63,7 +63,6 @@ var profile =
                 var row=this.tableProfile.DataArray[index];
                 if(!row)return;
 
-                // row["guid"]=row.sys_guid??"";
                 var exist_pk=profile.array_change.find(d=> d.sys_pk==row.sys_pk);
                 if(!exist_pk)profile.array_change.push(row);
             }
@@ -121,8 +120,8 @@ var profile =
 
             groupInfo.innerHTML = `
                 <div class="group-box-info"><small class="fw-5">ID</small><p class="m-0">${data.groupid??''}</p></div>
-                <div class="group-box-info"><small class="fw-5">ID</small><p class="m-0">${data.description??''}</p></div>
-                <div class="group-box-info"><small class="fw-5">ID</small><p class="m-0">${data.notes??''}</p></div>
+                <div class="group-box-info"><small class="fw-5">Descripción</small><p class="m-0">${data.description??''}</p></div>
+                <div class="group-box-info"><small class="fw-5">Notas</small><p class="m-0">${data.notes??''}</p></div>
             `;
             this.setProfileData((data.sitem_profile??[]));
         }
@@ -142,11 +141,13 @@ var profile =
     {
         this.tableProfile.DataArray = data;
         this.tableProfile._printTreeData();
-        // this.tableProfile._printRows();
     },
     getGroupProfileInfo(group)
     {
         let endpoint = this.url.replace('@id',group.sys_pk);
+
+        // Lo que se cambió y se descartó era de otro grupo: no debe guardarse en este
+        this.array_change=[];
 
         InduxsoftCrudlModel.InvokeService(endpoint, null,
             success => { 
@@ -162,16 +163,10 @@ var profile =
     },
     saveProfileBackup(profileData)
     {
-        // this.profileDataBackup = JSON.parse(JSON.stringify(profileData));
         this.tableProfile.backup();
     },
     isDirtyProfile()
     {
-        // let isDirty = false;
-        // if (!isDirty && this.tableProfile.DataArray && this.profileDataBackup)
-        //     isDirty = (JSON.stringify(this.tableProfile.DataArray) !== JSON.stringify(this.profileDataBackup));
-        // return isDirty;
-        
         return this.tableProfile.IsDirty;
     },
     showDirtyControls()
@@ -187,19 +182,15 @@ var profile =
     {
         let data = 
         {
-            profile:this.array_change //(this.tableProfile?.DataArray?.filter(d => d.active==='Sí')?.map(d => ({item:d.sys_pk, guid:d.sys_guid}))??[])
+            // solo lo que cambió: el servidor concede o retira cada privilegio
+            profile:this.array_change
         }
-
-        /* console.log(this.tableProfile.DataArray);
-        console.log((this.tableProfile?.DataArray?.filter(d => d.active==='No')?.map(d => ({item:d.sys_pk, guid:d.sys_guid}))??[]));
-        return; */
 
         let endpoint = this.url.replace('@id',this.groupSelected.sys_pk);
 
         InduxsoftCrudlModel.InvokeService(endpoint, data,
             success => 
             { 
-                // console.log(success);
                 this.array_change=[];
                 this.tableProfile.DataArray.forEach((v,i) => this.tableProfile.setIsDirty(i,false));
                 this.saveProfileBackup(this.tableProfile.DataArray);
@@ -213,11 +204,9 @@ var profile =
     },
     discardSecureSchema()
     {
-        // this.tableProfile.DataArray = JSON.parse(JSON.stringify(this.profileDataBackup));
         this.array_change=[];
         this.tableProfile.restore();
         this.tableProfile._printTreeData();
-        // this.tableProfile._printRows();
         this.showDirtyControls();
     }
 }

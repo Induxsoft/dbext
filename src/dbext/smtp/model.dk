@@ -75,6 +75,7 @@ module "model"
 
     function read(&db,&params)
     {
+        do dbr.apps.action.grant("XB80")
         return data_read(db,params)
     }
 

@@ -6,12 +6,9 @@ module "form.dk"
     #include "serialize.dkh"
     #include "uielements.v12.dkl"
     #include "../config.dk"
-    // #include "../_lib/lib.dk"
 	#include "../_lib/icons.dk"
 
     do @context.begin(@crud_context)
-
-    // ref entity = ifnull(@("&."),record.create())
 
 	@_entities_type = @("$parameters/_entities_type")
 	@_entity_id = @("$parameters/_entity_id")
@@ -110,34 +107,6 @@ module "form.dk"
                 }
             }
 
-            // button(class="btn btn-light rounded-0 border" type="button" "data-bs-toggle"="modal" "data-bs-target"="#mdl-pwd"){$"Cambiar contraseña"}
-            /* div(class="modal fade" id="mdl-pwd" tabindex="-1" "aria-labelledby"="mdl-pwd-title" "aria-hidden"="true" "data-bs-backdrop"="false")
-            {
-                div(class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable mt-0")
-                {
-                    div(class="modal-content induxsoft-corners p-0 border-0 shadow")
-                    {
-                        div(class="modal-header p-3")
-                        {
-                            h6(class="modal-title" id="mdl-pwd-title"){$"Cambiar contraseña"}
-                            button(type="button" class="btn-close btn-sm" "data-bs-dismiss"="modal" "aria-label"="Close"){$""}
-                        }
-                        div(class="modal-body p-4 bg-white" id="mdl-pwd-body")
-                        {
-                            label(class=""){$"Nueva contraseña:"}
-                            input(class="induxsoft-form-control mb-2" type="password" name="pwd" value="" id="new-pwd" maxlength="32" autocomplete="off")
-
-                            label(class=""){$"Confirmar contraseña:"}
-                            input(class="induxsoft-form-control mb-2" type="password" name="confirm" value="" id="try-pwd" maxlength="32" autocomplete="off")
-                        }
-                        div(class="modal-footer")
-                        {
-                            button(type="button" class="btn btn-sm btn-primary" id="btn-save-pwd"){$"Aceptar"}
-                            button(type="button" class="btn btn-sm btn-light border" "data-bs-dismiss"="modal"){$"Cancelar"}
-                        }
-                    }
-                }
-            } */
         }
         // Resúmenes y datos al pie
         section(id="bottom_area"){$""}

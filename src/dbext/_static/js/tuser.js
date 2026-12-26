@@ -57,6 +57,15 @@ var tuser =
     },
     beforeSubmitForm(e)
     {
+        const pwd1 = document.querySelector('#pwd1');
+        const pwd_confirm1 = document.querySelector('#pwd_confirm1');
+        if (pwd1 && pwd_confirm1 && !tuser.validePwd(pwd1.value, pwd_confirm1.value, document.querySelector('#pwdMessage1')))
+        {
+            e.preventDefault();
+            alert("Las contraseñas no coinciden");
+            return;
+        }
+
         let input_groups = document.querySelector('#inputGroups');
         let cl_user_groups = document.querySelector('#cl_user_groups');
 
@@ -90,6 +99,7 @@ var batch=
 
         if (this.spinner && this.btn_run_program) 
         {
+            this.btn_run_program.before(this.spinner);   // la lista común pinta el botón; el aviso va a su lado
             if(this.show_spinner)
                 if(this.btn_run_program)this.btn_run_program.classList.add("event-none");
             else if(this.btn_run_program)this.btn_run_program.classList.remove("event-none");
@@ -97,6 +107,12 @@ var batch=
             if(this.job.trim()!="")
                 setInterval(()=>{this.checkProgramStatus(this.spinner, this.btn_run_program)}, this.interval_time);
         }
+    },
+    // Botón «Importar» de la lista: elige el archivo, y al elegirlo se carga y se lanza el trabajo
+    elegir()
+    {
+        if(this.btn_run_program && this.btn_run_program.classList.contains("event-none"))return;
+        if(this.file)this.file.click();
     },
     ProgramFile()
     {

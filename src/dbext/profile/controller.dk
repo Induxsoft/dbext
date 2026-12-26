@@ -1,6 +1,11 @@
 #include "dkli.dkh"
 #!
-module "controller"
+module "Perfiles (privilegios de un grupo de usuarios)"
 {
-    
+	/*
+		Conserva su forma (D119): dos paneles, los grupos y el árbol de privilegios del elegido, que se conceden o retiran con una casilla
+		y se guardan solo los que cambiaron. No es una lista ni un formulario de la vista común. La ventana «Esquema de seguridad» de
+		grupos de usuarios abre form.dk de esta misma entidad (?_output=raw&iframe=true).
+		model.dk: lectura XB50, conceder o retirar XB51 y XB52, y la revisión de privilegios de mayor seguridad (sitem_sec).
+	*/
 }

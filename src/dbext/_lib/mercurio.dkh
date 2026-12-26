@@ -1,0 +1,191 @@
+#!
+/*
+	dbext (V12 Mercurio): lo común de los controladores que enlazan las pantallas de dbext con las vistas comunes de webshell
+	(webshell/_lib/mercurio). Las funciones de hoy (model.dk de cada entidad) siguen dando la lista, la lectura y el guardado; aquí
+	solo está lo que la vista necesita además. Quien pide JSON no pasa por aquí.
+
+	Tres formas de usarlo:
+	- Catálogo con elemento del DDM: mview.catalog(...) (catalog.dkh) y, para la lista de hoy, dbextM.renglones.
+	- Formulario que guarda la función de hoy porque el elemento es de solo consulta o no lo declara (usuarios, grupos, tipos de
+	  documento): dbextM.pantalla(elemento, operaciones). Las operaciones se agregan a una copia para esta pantalla: el DDM, que es
+	  lo que ven los agentes y la API, sigue sin permitir escribir.
+	- Lista de algo que no tiene elemento (autorizaciones, consultas, bitácora…): dbextM.lista(nombre, título).
+*/
+module "dbext, enlace con las vistas comunes"
+{
+	dbextM.get::nombre
+	{
+		return trim(field.dstr(@http_context, "request/get/" + nombre, ""))
+	}
+
+	dbextM.html::
+	{
+		return contains(tolower(field.dstr(@http_context, "request/headers/HTTP_ACCEPT", "")), "text/html")
+	}
+
+	dbextM.es_get::
+	{
+		return toupper(field.dstr(@http_context, "request/headers/REQUEST_METHOD", "GET")) == "GET"
+	}
+
+	// GET ./ en el navegador: la lista en pantalla (no un registro, un buscador ni un servicio de la entidad)
+	dbextM.es_lista::
+	{
+		return dbextM.es_get() && dbextM.html() && dbextM.get("_entity_id") == "" && dbextM.get("_view") == "" && dbextM.get("_action") == ""
+	}
+
+	// Renglones de la lista de hoy (un arreglo) con la forma que espera la vista común (source: "data"). qs: lo que las acciones de
+	// cada renglón conservan de la dirección («?p=5»), en _qs
+	dbextM.renglones::&l, qs
+	{
+		ref filas = ifnull(l, list.create())
+		if qs != ""
+		{
+			for i = 0; i < list.count(filas)
+			{
+				ref o = list.obj(filas, i)
+				o<"_qs">: qs
+			}
+		}
+		new r { @"data*": filas }
+		return r
+	}
+
+	// Encabezado de impresión de las listas de regiones y divisas (datos de la empresa: FXCA108 a FXCA111)
+	dbextM.titulos::&db, &r
+	{
+		new t
+		{
+			@"title": dbr.vars.getd(db, "FXCA108", "")
+			@"subtitle": dbr.vars.getd(db, "FXCA109", "")
+			@"subtitle_2": dbr.vars.getd(db, "FXCA110", "")
+			@"footer": dbr.vars.getd(db, "FXCA111", "")
+		}
+		r<"titles*">: t
+		return r
+	}
+
+	// Número de la dirección como texto, "" si no viene o no es un número (los filtros de regiones: pais, edo, p)
+	dbextM.id::&params, nombre
+	{
+		v = val(field.dstr(params, nombre, ""))
+		if v <= 0 { return "" }
+		return str(v)
+	}
+
+	// Lista sin elemento del DDM: todas sus columnas son «extra» en vista.json. Deja enlazada la vista común de lista y dice si la
+	// petición es la lista en pantalla (para apuntar @list a la función que arma sus datos). No carga el motor de elementos.
+	dbextM.lista::nombre, titulo
+	{
+		@list_view = "../webshell/_lib/mercurio/list.dk"
+		if not(dbextM.es_lista()) { return @false }
+		new def
+		{
+			@"name": nombre
+			@"title": titulo
+			@"entity": ""
+		}
+		ref ks = split("fields,refs,virtuals,computes,inputs,parts,collections,operations", ",")
+		for i = 0; i < list.count(ks) { def<list.str(ks, i) + "*">: record.create() }
+		new m
+		{
+			@"element": nombre
+			@"pack": @base_path
+			@"cfg*": record.create()
+			@"def*": def
+		}
+		@http_context<"mercurio*">: m
+		return @true
+	}
+
+	// Operaciones de la pantalla sobre una descripción del elemento (la de la vista o la del cliente)
+	dbextM.__ops::&d, &ops, cliente
+	{
+		if not(field.exist(d, "operations")) { d<"operations*">: record.create() }
+		ref os = @@(d, "&operations")
+		ref ks = list.create_from_fields(ops)
+		for i = 0; i < list.count(ks)
+		{
+			k = list.str(ks, i)
+			ref o = @@(ops, "&" + k)
+			new n
+			{
+				@"name": k
+				@"standard": 1
+				@"write": 1
+				@"action": field.dstr(o, "action", "")
+				@"confirm": ""
+			}
+			if field.exist(o, "requires") && not(cliente) { n<"requires*">: @@(o, "&requires") }
+			os<k + "*">: n
+		}
+		if field.exist(d, "readonly") { do field.remove(d, "readonly") }
+		return 1
+	}
+
+	// client.js con las operaciones de la pantalla. Se arma sobre la descripción nueva de elem.client_meta: el modelo compilado, que
+	// comparten todas las peticiones del proceso, no se toca
+	dbextM.client_js::&db, &params
+	{
+		ref meta = elem.client_meta(elem.model(@elem_cfg), @elem_name)
+		do dbextM.__ops(meta, @dbextM_ops, @true)
+		js = file.rtext(elem.crudl.asset("element.client.js")) + "\nElementClient.register(" + to.json(meta) + ");\n"
+		return elem.crudl.__raw(js, "application/javascript;charset=utf-8")
+	}
+
+	// Lista y formulario comunes para un elemento que en el DDM solo se consulta y que aquí guarda la función de hoy.
+	// ops: {"create": {"action": "XB71", "requires": [{"fields": ["groupid"], "message": "…"}]}, "update": {…}}
+	// Dice si la petición la atiende la pantalla nueva; si no (JSON, guardar, borrar), todo queda como lo dejó model.dk. Si la
+	// atiende, el controlador apunta @list, @read y @blank a lo que arma sus datos: aquí quedan los del elemento, y alta, cambio y
+	// borrado del elemento responden que no existen. Requiere catalog.dkh incluido antes.
+	dbextM.pantalla::nombre, &ops
+	{
+		@list_view = "../webshell/_lib/mercurio/list.dk"
+		@form_view = "../webshell/_lib/mercurio/form.dk"
+		if not(dbextM.es_get()) { return @false }
+		v = dbextM.get("_view")
+		if not(dbextM.html()) && not(mview.engine_view(v)) { return @false }
+		do mview.bind(nombre, "list", "form")
+		ref m = @@(@http_context, "&mercurio")
+		// copia: la definición de mview.bind es la del modelo en memoria
+		ref def = from.json(to.json(@@(m, "&def")))
+		do dbextM.__ops(def, ops, @false)
+		m<"def*">: def
+		ref @dbextM_ops = ops
+		if v == "client.js" { point @list to dbextM.client_js }
+		return v == ""
+	}
+
+	// Alta de la vista común: POST ./ no trae _new en la dirección y varias funciones de hoy distinguen así el alta
+	dbextM.alta::&params
+	{
+		if trim(field.dstr(params, "_entity_id", "")) == "" { params<"_entity_id">: "_new" }
+		return 1
+	}
+
+	// Cambio de la vista común para una función de hoy que toma la llave de los datos (entity.create con sys_pk actualiza y sin él da
+	// de alta): la vista común la manda en la dirección y aquí se pone en los datos
+	dbextM.llave::&params, &data, campo
+	{
+		id = val(field.dstr(params, "_entity_id", ""))
+		if id <= 0 { do rise_error(404, "No se encontró el registro.") }
+		data<campo>: id
+		return 1
+	}
+
+	// ¿La manda la vista común? (encabezado de induxsoft.v12.documento.js)
+	dbextM.de_vista::
+	{
+		return trim(field.dstr(@http_context, "request/headers/HTTP_X_V12_VIEW", "")) != ""
+	}
+
+	// sys_pk de una referencia de la entrada ({"sys_pk": 5}); "" si viene vacía
+	dbextM.ref_pk::&data, nombre
+	{
+		if not(field.exist(data, nombre)) { return "" }
+		if field.typeof(data, nombre) != 3 { return "" }
+		ref r = @@(data, "&" + nombre)
+		if isnull(r) { return "" }
+		return field.dstr(r, "sys_pk", "")
+	}
+}

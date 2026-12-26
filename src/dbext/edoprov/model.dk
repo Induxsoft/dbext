@@ -94,6 +94,9 @@ module ":edoprov"
         do dbr.apps.action.pre("XB122")
         do dbr.begin(db)
 
+        // Los registros que vienen de R5 traen sys_recver nulo y así no se podían guardar (v12_qa T032)
+        do dbr.execute(db, "UPDATE edoprov SET sys_recver=0 WHERE sys_recver IS NULL AND sys_pk=@_entity_id;", params)
+        if field.exist(data,"sys_recver") { data<"sys_recver">: @@(data,"#sys_recver") }
         ref res = entity.update(db,params,data)
 
         do dbr.apps.action.pos(res)

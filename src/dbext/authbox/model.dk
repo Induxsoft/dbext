@@ -15,7 +15,7 @@ module "model"
     @list_query = "select l.*,t.id,t.text,t.`view`,t.min_users,if(ifnull(t.autologin,0),'Sí','No')fautologin,u.description descugroup,
     tu.username umaster ,tu2.username solicitante,date_format(l.sys_dtcreated,'%Y-%m-%d')solicitud,date_format(l.sys_timestamp,'%Y-%m-%d %h:%i:%s')fhop,
     ifnull(l.authorized,0)autorizado,ifnull(l.rejected,0)rechazado,ifnull(l.cancel,0)cancelado,ifnull(l.error,0)error,
-    if(ifnull(l.authorized,0) and ifnull(l.rejected,0) and ifnull(l.cancel,0) and  ifnull(l.error,0),1,0)pendiente
+    if(ifnull(l.authorized,0) or ifnull(l.rejected,0) or ifnull(l.cancel,0) or ifnull(l.error,0),0,1)pendiente
     from sys_auth_log l 
     inner join sys_auth_tpy t on l.tpy=t.sys_pk
     inner JOIN usergroup u on t.usergroup=u.sys_pk
@@ -27,7 +27,7 @@ module "model"
 
     @read_query="select l.*,t.id,t.text,t.`view`,t.min_users,if(ifnull(t.autologin,0),'Sí','No')fautologin,
     ifnull(l.authorized,0)autorizado,ifnull(l.rejected,0)rechazado,ifnull(l.cancel,0)cancelado,ifnull(l.error,0)error,
-    if(ifnull(l.authorized,0) and ifnull(l.rejected,0) and ifnull(l.cancel,0) and  ifnull(l.error,0),1,0)pendiente,
+    if(ifnull(l.authorized,0) or ifnull(l.rejected,0) or ifnull(l.cancel,0) or ifnull(l.error,0),0,1)pendiente,
     tu3.username userrej,
     tu2.username solicitante,date_format(l.sys_dtcreated,'%Y-%m-%d')solicitud,
     (
@@ -72,12 +72,13 @@ module "model"
             if trim(@@(auth_log,"$error"))!=""{do rise_error(500,@@(auth_log,"$error"))}
             return data
         }
-        ref entity= entity.update(db,params,data)
-        return entity
+        // La solicitud solo cambia con una acción (autorizar, rechazar o cancelar): escribirla directo la autorizaría sin revisar el grupo
+        do rise_error(500,"Acción no implementada")
     }
     delete::&db,&params
     {
         // if not(dbr.security.isauth(db,@AUT_DELETE_AUTORIZACION)) { do rise_error(500,"No autorizado") }
+        do dbr.apps.action.grant(@AUT_ACCESS_AUTORIZACIONES)
         return entity.delete(db,params)
     }
     read::&db,&params
@@ -101,5 +102,7 @@ module "model"
    
    point @read to read
    point @create to update
+   point @update to update
+   point @delete to delete
    point @list to list
 }

@@ -15,8 +15,6 @@ module "form.dk"
     ref dtitm = ifnull(@("&./dtitm"),record.create())
     ref sitems = ifnull(@("&./sitems"),list.create())
 
-    // do rise_error(0,to.json(@("&.")))
-
 	@_entities_type = @("$parameters/_entities_type")
 	@_entity_id = @("$parameters/_entity_id")
 

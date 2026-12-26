@@ -183,7 +183,7 @@ module ""
 
         sys_fields = "sys_pk,sys_guid,sys_dtcreated,sys_timestamp,sys_info,sys_user,sys_lastuser,sys_exported,sys_dtexported,sys_recver,sys_deleted,sys_lock"
 
-        imp_fields = "cproduccion,codigo,descripcion,unidad,clase,tipo,valuacion,linea,divisa,impuestos,costo,precio1,precio2,precio3,precio4,precio5,marca,departamento,formacomision,tipocomision,proveedor1,proveedor2,proveedor3,codbarras1,codbarras2,codbarras3,reqlote,reqserie,uf_sat_proser,uf_sat_uniproser"
+        imp_fields = "cproduccion,codigo,descripcion,unidad,clase,tipo,valuacion,linea,divisa,impuestos,costo,precio1,precio2,precio3,precio4,precio5,marca,departamento,formacomision,tipocomision,proveedor1,proveedor2,proveedor3,codbarras1,codbarras2,codbarras3,reqlote,reqserie,uf_sat_proser,uf_sat_uniproser,visible,unidadb,unidadc,unidadd,unidade"
 
         contador = 0
         progreso = 0
@@ -194,7 +194,9 @@ module ""
             ref itm = record.caseinsensitive(record.copy(record.caseinsensitive(@item(data,i)), imp_fields))
             ref fk_fields = record.create()
             
-            if not(field.exist(itm,"clase")){itm<"clase">:@cclaseproducto_def}
+            ref csv = record.caseinsensitive(@item(data,i)) // el renglón del archivo: itm trae todos los campos, aunque falte la columna
+            trae_clase = field.exist(csv,"clase")
+            if not(trae_clase){itm<"clase">:@cclaseproducto_def}
             message = ""
 
             pCodigo = cut(trim(@@(itm,"$codigo")),35)
@@ -253,7 +255,7 @@ module ""
                     -- Requeridos
                     IFNULL((SELECT id FROM cclaseproducto WHERE (id = @pClase OR const = @pClase)), 0) AS iclase,
                     -- IFNULL((SELECT id FROM ctipoproducto WHERE (id = @pTipo OR const = @pTipo)), 0) AS itipo,
-                    IFNULL((SELECT id FROM cmetodosvaluacion WHERE (id = @pValuacion OR const = @pValuacion)), 99) AS metodovaluacion,
+                    IFNULL((SELECT id FROM cmetodosvaluacion WHERE (id = @pValuacion OR const = @pValuacion)), 0) AS metodovaluacion,
                     IFNULL((SELECT sys_pk FROM linea WHERE (sys_guid = @pLinea OR codigo = @pLinea)), 0) AS ilinea,
                     IFNULL((SELECT sys_pk FROM divisa WHERE (sys_guid = @pDivisa OR codigo = @pDivisa)), 0) AS idivisa,
                     IFNULL((SELECT sys_pk FROM cfgimpuesto WHERE (sys_pk = @pImpuestos OR sys_guid = @pImpuestos OR nombre = @pImpuestos)), 0) AS impuestos,
@@ -320,7 +322,7 @@ module ""
                 if trim(pCodbar2)==""{do field.remove(params2,"pCodbar2")}
                 if trim(pCodbar3)==""{do field.remove(params2,"pCodbar3")}
 
-                ref producto = dbr.rec(db,"SELECT "+sys_fields+" FROM producto WHERE codigo=@pCodigo OR codbar1=@pCodbar1 OR codbar2=@pCodbar2 OR codbar3=@pCodbar3",params2)
+                ref producto = dbr.rec(db,"SELECT "+sys_fields+",iclase FROM producto WHERE codigo=@pCodigo OR codbar1=@pCodbar1 OR codbar2=@pCodbar2 OR codbar3=@pCodbar3",params2)
                 if isnull(producto)
                 {
                     ref producto:record.create()
@@ -348,8 +350,9 @@ module ""
                     isNew = @true
                 }
                 params2<"sys_pk"> : @@(producto,"#sys_pk")
+                iclase_guardada = @@(producto,"#iclase")
                 
-                if not(field.exist(itm,"visible")){itm<"visible">:@true}
+                if not(field.exist(csv,"visible")){itm<"visible">:@true}
 
                 using producto
                 {
@@ -394,6 +397,28 @@ module ""
                 if trim(pCodbar3)==""{do field.remove(producto,"codbar3")}
 
                 ref producto:record.copyexin(fk_fields,producto,"*",",","",":")
+
+                // Al actualizar, lo que el archivo no trae conserva lo que tiene el producto
+                if not(isNew)
+                {
+                    // sin la columna, o con la celda vacía: importes y claves del SAT
+                    ref cols = split("costo:costoultimo,precio1:precio1,precio2:precio2,precio3:precio3,precio4:precio4,precio5:precio5,uf_sat_proser:uf_sat_proser,uf_sat_uniproser:uf_sat_uniproser",",")
+                    for c = 0; c < list.count(cols)
+                    {
+                        ref par = split(list.str(cols,c),":")
+                        if trim(@@(itm,"$"+list.str(par,0))) == "" { do field.remove(producto,list.str(par,1)) }
+                    }
+                    // sin la columna
+                    ref cols:split("reqlote:reqlote,reqserie:reqserie,visible:visible,unidadb:unidadb,unidadc:unidadc,unidadd:unidadd,unidade:unidade,formacomision:formacomision,tipocomision:tipocomision,departamento:idepartamento,marca:imarca,proveedor1:proveedor1,proveedor2:proveedor2,proveedor3:proveedor3",",")
+                    for c = 0; c < list.count(cols)
+                    {
+                        ref par = split(list.str(cols,c),":")
+                        if not(field.exist(csv,list.str(par,0))) { do field.remove(producto,list.str(par,1)) }
+                    }
+                    if not(trae_clase) { do field.remove(producto,"iclase") }
+                    // el tipo que se deduce de la clase solo se pone si la clase cambia
+                    if pTipo == "" && (not(trae_clase) || @@(producto,"#iclase") == iclase_guardada) { do field.remove(producto,"itipo") }
+                }
                 
                 if isNew 
                 { 

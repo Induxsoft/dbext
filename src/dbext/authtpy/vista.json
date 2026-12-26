@@ -1,0 +1,123 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.tipo_autorizacion",
+ "title": "Tipos de solicitudes de autorización",
+ "list": {
+  "container": "container p-0",
+  "source": "data",
+  "actions": false,
+  "buttons": [
+   {
+    "caption": "Agregar",
+    "href": "./_new/"
+   }
+  ],
+  "hidden": [
+   "send",
+   "copy",
+   "csv"
+  ],
+  "search": false,
+  "table": {
+   "table_footer": ""
+  },
+  "columns": [
+   {
+    "field": "id",
+    "caption": "ID"
+   },
+   {
+    "field": "text",
+    "caption": "Descripción"
+   },
+   {
+    "field": "descgrupo",
+    "caption": "Grupo",
+    "extra": true
+   },
+   {
+    "field": "min_users",
+    "caption": "Min. usuarios"
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+   }
+  ]
+ },
+ "form": {
+  "container": "container",
+  "title": "Tipo de solicitud de autorización",
+  "exit": "/!/dbext/authtpy/",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   "save"
+  ],
+  "sections": [
+   {
+    "fields": [
+     {
+      "field": "id",
+      "caption": "ID",
+      "col": "col-md-2",
+      "readonly_edit": true
+     },
+     {
+      "field": "grupo",
+      "caption": "Grupo",
+      "col": "col-md-3",
+      "control": "select",
+      "list": "grupos",
+      "value": "sys_pk",
+      "text": "description"
+     },
+     {
+      "field": "min_users",
+      "caption": "Min. de usuario",
+      "col": "col-md-3"
+     },
+     {
+      "field": "usuario_maestro",
+      "caption": "Usuario maestro",
+      "col": "col-md-4",
+      "control": "select",
+      "list": "usuarios",
+      "value": "sys_pk",
+      "text": "username",
+      "empty": true,
+      "empty_text": "Ninguno"
+     },
+     {
+      "field": "text",
+      "caption": "Texto",
+      "col": "col-md-6"
+     },
+     {
+      "field": "autologin",
+      "caption": "Auto login",
+      "col": "col-md-2",
+      "control": "check"
+     },
+     {
+      "break": true
+     },
+     {
+      "field": "view",
+      "caption": "View",
+      "col": "col-12",
+      "control": "memo"
+     }
+    ]
+   }
+  ],
+  "script": "/$/dbext/js/dbext.catalogos.js"
+ }
+}
