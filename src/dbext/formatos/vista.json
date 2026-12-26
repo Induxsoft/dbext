@@ -1,0 +1,74 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.formato",
+ "title": "Formatos de impresión",
+ "list": {
+  "container": "container-lg",
+  "exit": "/!/dbext/blockdocs/",
+  "source": "data",
+  "actions": false,
+  "filters_bar": true,
+  "search_param": "s",
+  "search_placeholder": "Buscar por nombre...",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   {
+    "caption": "Agregar",
+    "href": "./_new/"
+   },
+   {
+    "caption": "Editar",
+    "click": "formatos.abrir()"
+   },
+   {
+    "caption": "Eliminar",
+    "click": "formatos.eliminar()"
+   },
+   {
+    "caption": "Probar conexión",
+    "click": "formatos.probar(this)",
+    "title": "Comprueba la dirección y el secret del servicio de PDF"
+   }
+  ],
+  "table_id": "tbl_formatos",
+  "table": {
+   "table_footer": "# formatos"
+  },
+  "columns": [
+   {
+    "field": "nombre",
+    "caption": "Formato",
+    "extra": true
+   },
+   {
+    "field": "titulo",
+    "caption": "Datos",
+    "extra": true
+   },
+   {
+    "field": "usos",
+    "caption": "Se usa en",
+    "extra": true
+   },
+   {
+    "field": "archivo",
+    "caption": "Archivo",
+    "extra": true
+   },
+   {
+    "field": "cambiado",
+    "caption": "Último cambio",
+    "extra": true
+   }
+  ],
+  "scripts": [
+   "/$/dbext/js/formatos.js"
+  ],
+  "script": "formatos.initLista('tbl_formatos');"
+ }
+}

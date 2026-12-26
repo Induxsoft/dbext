@@ -1,0 +1,83 @@
+#include "dkli.dkh"
+#!
+module "Tipos de autorización, elemento dbext.tipo_autorizacion con las vistas comunes de webshell"
+{
+	/*
+		- Lista, alta, cambio y borrado: las funciones de hoy (model.dk, dbr.auths.type): un alta con la clave de un tipo dado de baja lo
+		  revive y el borrado cae a lógico, y eso el elemento no lo declara.
+		- Lectura en pantalla: el elemento, con las listas de los select.
+		- La vista común manda las referencias como objeto (grupo, usuario_maestro) y aquí se traducen a los campos de hoy.
+	*/
+	#include "../../webshell/_lib/mercurio/catalog.dkh"
+	#include "../_lib/mercurio.dkh"
+
+	authtpyM.list::&db, &params { return dbextM.renglones(list(db, params), "") }
+
+	authtpyM.listas::&db, &d
+	{
+		new l
+		{
+			@"grupos*": dbr.list(db, "select sys_pk, groupid, description from usergroup", @null)
+			@"usuarios*": dbr.list(db, "select sys_pk, userid, username from tuser", @null)
+		}
+		d<"_listas*">: l
+		return d
+	}
+
+	authtpyM.read::&db, &params
+	{
+		ref d = elem.crudl.read(db, params)
+		return authtpyM.listas(db, d)
+	}
+
+	authtpyM.blank::&db, &params
+	{
+		ref d = mview.blank(db, params)
+		d<"min_users">: 1
+		return authtpyM.listas(db, d)
+	}
+
+	authtpyM.entrada::&data
+	{
+		if not(field.exist(data, "grupo")) && not(field.exist(data, "usuario_maestro")) { return data }
+		ref e = record.copy(data, "sys_recver,id,text,view,min_users,autologin")
+		e<"usergroup">: dbextM.ref_pk(data, "grupo")
+		e<"masteruser">: dbextM.ref_pk(data, "usuario_maestro")
+		return e
+	}
+
+	authtpyM.create::&db, &params, &data
+	{
+		do dbextM.alta(params)
+		ref e = authtpyM.entrada(data)
+		return create(db, params, e)
+	}
+
+	authtpyM.update::&db, &params, &data
+	{
+		ref e = authtpyM.entrada(data)
+		return update(db, params, e)
+	}
+
+	@elem_models = "_ddm/catalogos.ddm"
+	if dbextM.es_get()
+	{
+		if mview.catalog("dbext.tipo_autorizacion")
+		{
+			if dbextM.es_lista() { point @list to authtpyM.list }
+			if dbextM.html()
+			{
+				point @read to authtpyM.read
+				point @blank to authtpyM.blank
+			}
+		}
+	}
+	else
+	{
+		if dbextM.de_vista()
+		{
+			point @create to authtpyM.create
+			point @update to authtpyM.update
+		}
+	}
+}

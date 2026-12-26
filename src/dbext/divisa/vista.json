@@ -1,0 +1,104 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.divisa",
+ "title": "Divisas",
+ "list": {
+  "container": "container-lg",
+  "source": "data",
+  "actions": false,
+  "buttons": [
+   {
+    "caption": "Agregar",
+    "href": "./_new/"
+   }
+  ],
+  "hidden": [
+   "send",
+   "copy",
+   "csv"
+  ],
+  "filters_bar": true,
+  "search_param": "s",
+  "search_placeholder": "Buscar",
+  "table": {
+   "table_footer": "Mostrando las primeras # Divisas ordenadas por código."
+  },
+  "columns": [
+   {
+    "field": "codigo",
+    "caption": "Código"
+   },
+   {
+    "field": "descripcion",
+    "caption": "Descripción"
+   },
+   {
+    "field": "tcambio",
+    "caption": "Tipo de cambio",
+    "extra": true
+   },
+   {
+    "field": "decimales",
+    "caption": "Decimales"
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+   }
+  ],
+  "print_title": "Informe general de Divisas"
+ },
+ "form": {
+  "container": "container",
+  "title": {
+   "new": "Agregar Divisa",
+   "edit": "Editar Divisa"
+  },
+  "exit": "../",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   "save"
+  ],
+  "sections": [
+   {
+    "fields": [
+     {
+      "field": "codigo",
+      "caption": "Código",
+      "col": "col-lg-2 col-sm-3",
+      "placeholder": "<A>",
+      "main": true
+     },
+     {
+      "field": "descripcion",
+      "caption": "Descripción",
+      "col": "col-lg-10 col-sm-9"
+     },
+     {
+      "field": "tcambio",
+      "caption": "Tipo de cambio",
+      "col": "col-lg-4 col-sm-4 col-6",
+      "main": true,
+      "zero": true
+     },
+     {
+      "field": "decimales",
+      "caption": "Decimales",
+      "col": "col-sm-4 col-6",
+      "main": true,
+      "zero": true
+     }
+    ]
+   }
+  ],
+  "script": "/$/dbext/js/dbext.catalogos.js"
+ }
+}

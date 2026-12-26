@@ -1,0 +1,99 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.estado",
+ "title": "Estados",
+ "list": {
+  "container": "container-lg",
+  "source": "data",
+  "actions": false,
+  "buttons": [
+   {
+    "caption": "Agregar",
+    "href": "./_new/"
+   }
+  ],
+  "hidden": [
+   "send",
+   "copy",
+   "csv"
+  ],
+  "filters_bar": true,
+  "search_param": "s",
+  "search_placeholder": "Buscar",
+  "table": {
+   "table_footer": "Mostrando los primeros # Estados ordenados por código."
+  },
+  "columns": [
+   {
+    "field": "codigo",
+    "caption": "Código",
+    "template": "<a href=\"../ciudad/?edo=${DataRow.sys_pk}&e=${encodeURIComponent(DataRow.nombre)}&p=${DataRow._pais ?? ''}\" style=\"display:block;color:inherit;text-decoration:none;\">${DataRow.codigo ?? ''}</a>"
+   },
+   {
+    "field": "nombre",
+    "caption": "Nombre",
+    "template": "<a href=\"../ciudad/?edo=${DataRow.sys_pk}&e=${encodeURIComponent(DataRow.nombre)}&p=${DataRow._pais ?? ''}\" style=\"display:block;color:inherit;text-decoration:none;\">${DataRow.nombre ?? ''}</a>"
+   },
+   {
+    "field": "pais",
+    "caption": "País",
+    "template": "<a href=\"../ciudad/?edo=${DataRow.sys_pk}&e=${encodeURIComponent(DataRow.nombre)}&p=${DataRow._pais ?? ''}\" style=\"display:block;color:inherit;text-decoration:none;\">${DataRow.pais ?? ''}</a>"
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/${DataRow._qs ?? ''}\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+   }
+  ],
+  "exit": "/!/dbext/pais/",
+  "print_title": "Informe general de Estados",
+  "scripts": [
+   "/$/dbext/js/dbext.regiones.js"
+  ]
+ },
+ "form": {
+  "container": "container",
+  "title": {
+   "new": "Agregar Estado",
+   "edit": "Editar Estado"
+  },
+  "exit": "../",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   "save"
+  ],
+  "sections": [
+   {
+    "fields": [
+     {
+      "field": "codigo",
+      "caption": "Código",
+      "col": "col-sm-2"
+     },
+     {
+      "field": "nombre",
+      "caption": "Nombre",
+      "col": "col-sm-10"
+     },
+     {
+      "field": "pais",
+      "caption": "País",
+      "col": "col-12",
+      "control": "select",
+      "list": "paises",
+      "value": "sys_pk",
+      "text": "nombre"
+     }
+    ]
+   }
+  ],
+  "script": "/$/dbext/js/dbext.regiones.js"
+ }
+}

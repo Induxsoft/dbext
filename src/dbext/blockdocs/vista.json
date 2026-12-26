@@ -1,0 +1,175 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.serie_folios",
+ "title": "Control de folios",
+ "list": {
+  "container": "container p-0",
+  "source": "data",
+  "actions": false,
+  "buttons": [
+   {
+    "caption": "Agregar",
+    "href": "./_new/"
+   },
+   {
+    "caption": "Formatos",
+    "href": "/!/dbext/formatos/",
+    "title": "Formatos de impresión en PDF por tipo de documento y serie"
+   }
+  ],
+  "hidden": [
+   "send",
+   "copy",
+   "csv"
+  ],
+  "filters_bar": true,
+  "search_param": "s",
+  "search_placeholder": "Buscar",
+  "table": {
+   "table_footer": ""
+  },
+  "columns": [
+   {
+    "field": "tipo",
+    "caption": "Documento",
+    "extra": true
+   },
+   {
+    "field": "serie",
+    "caption": "Serie"
+   },
+   {
+    "field": "finicial",
+    "caption": "Folio inicial"
+   },
+   {
+    "field": "fultimo",
+    "caption": "Folio final"
+   },
+   {
+    "field": "factivo",
+    "caption": "Estado",
+    "extra": true
+   },
+   {
+    "field": "ffiscal",
+    "caption": "Fiscal",
+    "extra": true
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+   }
+  ]
+ },
+ "form": {
+  "container": "container",
+  "title": "Block de documentos",
+  "exit": "/!/dbext/blockdocs/",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   "save"
+  ],
+  "tabs": [
+   {
+    "caption": "General",
+    "sections": [
+     {
+      "fields": [
+       {
+        "field": "documento",
+        "caption": "Documento",
+        "col": "col-sm-6",
+        "control": "select",
+        "list": "docs",
+        "value": "id",
+        "text": "descripcion"
+       },
+       {
+        "field": "serie",
+        "caption": "Serie",
+        "col": "col-sm-6",
+        "main": true
+       },
+       {
+        "field": "finicial",
+        "caption": "Folio inicial",
+        "col": "col-md-6"
+       },
+       {
+        "field": "fultimo",
+        "caption": "Folio final",
+        "col": "col-md-6",
+        "zero": true
+       },
+       {
+        "field": "ubicacion",
+        "caption": "Ubicación",
+        "col": "col-md-6",
+        "lookup": {
+         "source": "ubicacion",
+         "key": "codigo",
+         "text": "descripcion"
+        },
+        "columns": "codigo,descripcion",
+        "colcaptions": "Código,Descripción"
+       },
+       {
+        "field": "format_ref",
+        "caption": "Formato de referencia",
+        "col": "col-md-3"
+       },
+       {
+        "field": "activo",
+        "caption": "Activo",
+        "col": "col-auto",
+        "control": "check"
+       },
+       {
+        "field": "fiscal",
+        "caption": "Fiscal",
+        "col": "col-auto",
+        "control": "check"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "caption": "Otros datos",
+    "sections": [
+     {
+      "fields": [
+       {
+        "field": "datos",
+        "caption": "Notas",
+        "col": "col-12",
+        "control": "memo"
+       },
+       {
+        "field": "idcontrol",
+        "caption": "ID control",
+        "col": "col-md-6"
+       },
+       {
+        "field": "numcontrol",
+        "caption": "Número de control",
+        "col": "col-md-6",
+        "zero": true
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "script": "/$/dbext/js/dbext.catalogos.js"
+ }
+}

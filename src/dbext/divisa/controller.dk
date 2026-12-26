@@ -1,0 +1,18 @@
+#include "dkli.dkh"
+#!
+module "Divisas, elemento dbext.divisa con las vistas comunes de webshell"
+{
+	// La lista es la consulta de hoy (model.dk); el formulario lee y guarda por el elemento (código automático con FXCA058). En JSON,
+	// todo responde model.dk: dprod busca aquí divisas con ?s=.
+	#include "../../webshell/_lib/mercurio/catalog.dkh"
+	#include "../_lib/mercurio.dkh"
+
+	divisaM.list::&db, &params
+	{
+		ref r = dbextM.renglones(divisa.list(db, params), "")
+		return dbextM.titulos(db, r)
+	}
+
+	@elem_models = "_ddm/catalogos.ddm"
+	if mview.catalog("dbext.divisa") && dbextM.es_lista() { point @list to divisaM.list }
+}

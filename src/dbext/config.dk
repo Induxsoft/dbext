@@ -4,20 +4,14 @@ module "config"
 {
     // =============== GENERAL
     @title=""
-	@gender="o"
-	@path_common="dbext/_common/list.dk"
     @default_max_rows=250
 
     @endpoint_induxsoft_auth_fromv12 = "https://api.induxsoft.net/auth/from-v12/"
     
-    @UBICACIONES="/!/catbas/ubicacion/"
     // _STATIC
-    @js_definitive_api = "/$/dbext/js/definitive.api.js"
-
     @JS_MAIN = "/$/dbext/js/main.js"
     @JS_USER = "/$/dbext/js/user.js"
     @JS_TUSER = "/$/dbext/js/tuser.js"
-    @JS_USERGROUP = "/$/dbext/js/usergroup.js"
     @JS_QUERY = "/$/dbext/js/query.js"
     @JS_PROFILE = "/$/dbext/js/profile.js"
     @JS_GLOBALVAR = "/$/dbext/js/globalvar.js"
@@ -44,18 +38,12 @@ module "config"
     @DBEXT_DETUSR = "/!/dbext/detusr/"
 
     @DBEXT_ADD_EDIT_TUSER = "/!/dbext/tuser/@id/"
-    @DBEXT_ADD_EDIT_BLOCKDOCS="/!/dbext/blockdocs/@id/"
-    @DBEXT_ADD_EDIT_GUSER = "/!/dbext/usergroup/@id/"
     @DBEXT_ADD_EDIT_UUGRP = "/!/dbext/ugroups/@id/"
     @DBEXT_ADD_EDIT_PROFL = "/!/dbext/profile/@id/"
     @DBEXT_ADD_EDIT_GLVAR = "/!/dbext/globalvar/@id/"
 
     @DBEXT_SEARCH_PROVEEDOR = "/!/dbext/comm/?_view=proveedor&s=@search"
 
-    @LIST_PAIS = "/!/dbext/pais/"
-	@LIST_ESTADO = "/!/dbext/edoprov/"
-
-    @URL_INTEGRATION="/!/sise/@id/"
     //* ======================================== [ AUTHORIZATIONS ]
     @AUT_ACCESS_FOLIOS="CFO-00-000-000"
     @AUT_READ_FOLIO="CFO-00-000-001"
@@ -105,9 +93,6 @@ module "config"
     //authbox
     @AUTH_BOX= "/!/dbext/authbox/"
     @AUTH_BOX_ADD_EDIT="/!/dbext/authbox/@id/"
-
-    @TYPE_AUTH_BOX= "/!/dbext/authtpy/"
-    @TYPE_AUTH_BOX_ADD_EDIT="/!/dbext/authtpy/@id/"
 
     @icon_color = "#888"
 

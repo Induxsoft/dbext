@@ -1,0 +1,94 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.grupo_usuarios",
+ "title": "Grupos de usuarios",
+ "list": {
+  "container": "container p-0",
+  "source": "data",
+  "actions": false,
+  "buttons": [
+   {
+    "caption": "Agregar",
+    "href": "./_new/"
+   }
+  ],
+  "hidden": [
+   "send",
+   "copy",
+   "csv"
+  ],
+  "filters_bar": true,
+  "search_param": "s",
+  "search_placeholder": "Buscar",
+  "table": {
+   "table_footer": "Mostrando los primeros # Grupos de usuarios ordenados por ID."
+  },
+  "columns": [
+   {
+    "field": "groupid",
+    "caption": "ID"
+   },
+   {
+    "field": "description",
+    "caption": "Descripción"
+   },
+   {
+    "field": "notes",
+    "caption": "Notas"
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+   }
+  ]
+ },
+ "form": {
+  "container": "container",
+  "title": {
+   "new": "Agregar grupo de usuarios",
+   "edit": "Editar grupo de usuarios"
+  },
+  "exit": "/!/dbext/usergroup/",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   {
+    "click": "DbextGrupo.esquema",
+    "caption": "Esquema de seguridad",
+    "id": "btn_group_schema",
+    "saved": true
+   },
+   "save"
+  ],
+  "sections": [
+   {
+    "fields": [
+     {
+      "field": "groupid",
+      "caption": "Nombre (ID)",
+      "col": "col-sm-4"
+     },
+     {
+      "field": "description",
+      "caption": "Descripción",
+      "col": "col-sm-8"
+     },
+     {
+      "field": "notes",
+      "caption": "Notas",
+      "col": "col-12",
+      "control": "memo"
+     }
+    ]
+   }
+  ],
+  "script": "/$/dbext/js/usergroup.js"
+ }
+}

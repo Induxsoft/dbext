@@ -1,0 +1,118 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.integracion",
+ "title": "Puntos finales",
+ "list": {
+  "container": "container p-0",
+  "source": "data",
+  "actions": false,
+  "buttons": [
+   {
+    "caption": "Agregar",
+    "href": "./_new/"
+   }
+  ],
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "search": false,
+  "table": {
+   "table_footer": "Mostrando los primeros # filas"
+  },
+  "columns": [
+   {
+    "field": "id",
+    "caption": "ID"
+   },
+   {
+    "field": "description",
+    "caption": "Descripción"
+   },
+   {
+    "field": "pack_id",
+    "caption": "Paquete"
+   },
+   {
+    "field": "source",
+    "caption": "Source"
+   },
+   {
+    "field": "deshabilitado",
+    "caption": "Estado",
+    "extra": true
+   },
+   {
+    "field": "_actions",
+    "caption": "",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>",
+    "align": "center"
+   }
+  ]
+ },
+ "form": {
+  "container": "container",
+  "title": {
+   "new": "Agregar integración",
+   "edit": "Editar integración"
+  },
+  "exit": "../",
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "buttons": [
+   "save"
+  ],
+  "sections": [
+   {
+    "fields": [
+     {
+      "field": "id",
+      "caption": "ID",
+      "col": "col-md-3"
+     },
+     {
+      "field": "pack_id",
+      "caption": "Paquete",
+      "col": "col-md-6",
+      "control": "select",
+      "list": "paquetes",
+      "value": "pack",
+      "text": "pack"
+     },
+     {
+      "field": "disabled",
+      "caption": "Inactivo",
+      "col": "col-md-3",
+      "control": "check"
+     },
+     {
+      "field": "description",
+      "caption": "Descripción",
+      "col": "col-md-12"
+     },
+     {
+      "field": "source",
+      "caption": "Source",
+      "col": "col-md-12",
+      "control": "memo",
+      "rows": 1
+     },
+     {
+      "field": "token",
+      "caption": "Token",
+      "col": "col-md-12"
+     }
+    ]
+   }
+  ],
+  "script": "/$/dbext/js/dbext.catalogos.js"
+ }
+}

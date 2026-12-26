@@ -1,0 +1,17 @@
+#include "dkli.dkh"
+#!
+module "Países, elemento dbext.pais con las vistas comunes de webshell"
+{
+	// La lista es la consulta de hoy (model.dk); el formulario lee y guarda por el elemento. En JSON, todo responde model.dk.
+	#include "../../webshell/_lib/mercurio/catalog.dkh"
+	#include "../_lib/mercurio.dkh"
+
+	paisM.list::&db, &params
+	{
+		ref r = dbextM.renglones(pais.list(db, params), "")
+		return dbextM.titulos(db, r)
+	}
+
+	@elem_models = "_ddm/catalogos.ddm"
+	if mview.catalog("dbext.pais") && dbextM.es_lista() { point @list to paisM.list }
+}

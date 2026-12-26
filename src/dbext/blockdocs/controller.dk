@@ -1,0 +1,46 @@
+#include "dkli.dkh"
+#!
+module "Control de folios, elemento dbext.serie_folios con las vistas comunes de webshell"
+{
+	/*
+		- Lista: la consulta de hoy (model.dk), con ?s=, ?tipo=, ?activo= y ?fiscal=.
+		- Formulario: lee y guarda por el elemento, que ya declara las reglas de hoy (folio inicial mínimo 1, último y número de control
+		  en 0, el último toma el inicial si se queda atrás). El último folio se ve y no se manda.
+		- En JSON, todo responde model.dk.
+	*/
+	#include "../../webshell/_lib/mercurio/catalog.dkh"
+	#include "../_lib/mercurio.dkh"
+
+	blockdocsM.list::&db, &params { return dbextM.renglones(list(db, params), "") }
+
+	blockdocsM.listas::&db, &d
+	{
+		new l { @"docs*": dbr.list(db, "select id,const descripcion from cdocumentos;", @null) }
+		d<"_listas*">: l
+		if trim(field.dstr(d, "format_ref", "")) == "" { d<"format_ref">: @format_ref_def }
+		return d
+	}
+
+	blockdocsM.read::&db, &params
+	{
+		ref d = elem.crudl.read(db, params)
+		if dbextM.html() { do blockdocsM.listas(db, d) }
+		return d
+	}
+
+	blockdocsM.blank::&db, &params
+	{
+		ref d = mview.blank(db, params)
+		if not(dbextM.html()) { return d }
+		d<"finicial">: 1
+		return blockdocsM.listas(db, d)
+	}
+
+	@elem_models = "_ddm/catalogos.ddm"
+	if mview.catalog("dbext.serie_folios")
+	{
+		if dbextM.es_lista() { point @list to blockdocsM.list }
+		point @read to blockdocsM.read
+		point @blank to blockdocsM.blank
+	}
+}

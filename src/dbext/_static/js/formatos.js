@@ -20,6 +20,8 @@ const formatos = {
     initLista(idTabla) {
         this.tabla = document.getElementById(idTabla);
         this.tabla?.addEventListener("dblclick", () => this.abrir());
+        const vacia = document.querySelector(`#msg_${idTabla} h6`);
+        if (vacia && !window.location.search) vacia.textContent = "Sin formatos, los documentos se imprimen con su diseño de siempre.";
     },
 
     actual() {
