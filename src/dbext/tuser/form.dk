@@ -111,7 +111,7 @@ module "form.dk"
                                 #$ div(class="col-sm-6")
                                 {
                                     small{$"Contraseña:"}
-                                    input(type="password" class="induxsoft-form-control mb-2" name="pwd" id="pwd1" value="#<@@(user, '$userid')>")
+                                    input(type="password" class="induxsoft-form-control mb-2" name="pwd" id="pwd1" autocomplete="new-password")
                                 }
                                 div(class="col-sm-6")
                                 {
