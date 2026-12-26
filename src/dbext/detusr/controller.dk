@@ -1,7 +1,15 @@
 #include "dkli.dkh"
 #!
-module ""
+module "Privilegios sobre entidades, la lista con la vista común de webshell"
 {
+	/*
+		- Lista: la consulta de hoy (model.dk), que ya responde {data, list_usr, list_det…}, con ?fil_usr=, ?fil_det= y ?fil_text=.
+		- La relación (form.agregar.dk) y sus privilegios (form.permisos.dk) conservan su forma: el buscador del elemento lo arma el SQL
+		  de sys_app_item_type_finder y sus columnas cambian con el tipo de elemento; no hay elemento del DDM (SQL dinámico).
+		- ?_view=search-usr, search-det, search-itm, search-sitem y det-has-finder: servicios de hoy.
+	*/
+	#include "../_lib/mercurio.dkh"
+
     switch @@(@http_context,"$request/get/_view")
     {
         case "search-usr"
@@ -39,4 +47,6 @@ module ""
             if @@(@http_context,"$request/get/_entity_id") != "_new" { @form_view = "form.permisos.dk" }
         }
     }
+
+	do dbextM.lista("dbext.privilegio_elemento", "Privilegios sobre entidades")
 }

@@ -1,6 +1,15 @@
 #include "dkli.dkh"
 #!
-module "controller"
+module "Usuarios, la lista con la vista común de webshell"
 {
-    
+	/*
+		- Lista: la consulta de hoy (model.dk, {usuarios, grupos}), con ?fil_gpo= y ?s=. lista.dk le agrega «Importar».
+		- La ficha (form.dk) conserva su forma y no cambia: contraseña con su confirmación, bloqueo, y los grupos en una lista de casillas
+		  que se manda junta (groups) y que model.dk revisa contra los grupos de mayor seguridad (usergroup_sec). El elemento
+		  dbext.usuario es de solo consulta a propósito.
+	*/
+	#include "../_lib/mercurio.dkh"
+
+	do dbextM.lista("dbext.usuario", "Usuarios")
+	@list_view = "lista.dk"
 }

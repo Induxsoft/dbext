@@ -1,0 +1,56 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.privilegio_elemento",
+ "title": "Privilegios sobre entidades",
+ "item_type": "DET08A",
+ "list": {
+  "container": "container-fluid p-0",
+  "source": "data",
+  "main": [
+   "XB91",
+   "XB92",
+   "XB93"
+  ],
+  "filters_bar": true,
+  "search_param": "fil_text",
+  "search_placeholder": "Buscar ...",
+  "filters": [
+   {
+    "name": "fil_usr",
+    "caption": "(Todos los usuarios)",
+    "all_value": "-1",
+    "list": "list_usr",
+    "value": "sys_pk",
+    "text": "username"
+   },
+   {
+    "name": "fil_det",
+    "caption": "(Todos los elementos)",
+    "all_value": "*",
+    "list": "list_det",
+    "value": "id",
+    "text": "title"
+   }
+  ],
+  "table": {
+   "table_footer": "Mostrando los primeros # registros"
+  },
+  "columns": [
+   {
+    "field": "username",
+    "caption": "Usuario",
+    "extra": true
+   },
+   {
+    "field": "itemtype",
+    "caption": "Tipo de elemento",
+    "extra": true
+   },
+   {
+    "field": "detinfo",
+    "caption": "Información",
+    "extra": true
+   }
+  ]
+ }
+}
