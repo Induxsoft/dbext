@@ -9,6 +9,9 @@ module "model"
         @use_transaction = @false
         ref groups = @@(data, "&groups")
 
+        // Los grupos dan privilegios: lo mismo que editar al usuario
+        do dbr.apps.action.grant("XB62")
+
         do dbr.begin(db)
         // Eliminamos todos los registros del usuario indicado
         do ugroup_delete(db, params)
@@ -31,7 +34,7 @@ module "model"
 
         return @true
 
-        excepcion
+        exception
         {
             if dbr.in_transaction(db){ do dbr.rollback(db) }
             do rise_error(500, last_error())
@@ -40,12 +43,14 @@ module "model"
 
     function ugroup_delete(&db, &params)
     {
+        do dbr.apps.action.grant("XB62")
         do dbr.execute(db, "DELETE FROM user_usergroup_ WHERE users=@_entity_id", params)
         return @true
     }
 
     function ugroup_read(&db, &params)
     {
+        do dbr.apps.action.grant("XB60")
         ref groups=dbr.list(db,"SELECT sys_pk grupo_pk, groupid, description groupdescription FROM usergroup;",@null)
         ref uugs=dbr.list(db,"SELECT groups FROM user_usergroup_ WHERE users=@_entity_id",params)
 
