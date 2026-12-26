@@ -67,15 +67,41 @@ module "Plomería común de los ganchos del DDM:"
 		return 1
 	}
 
-	// Dentro del bloque exception de un codeblock que llamó a una función de hoy: relanza su rechazo con 409 y el
-	// texto tal cual (last_error trae el código de hoy delante, «{500} texto»: se deja solo el texto)
+	// Dentro del bloque exception de un gancho, o de un codeblock que llamó a una función de hoy: relanza su rechazo con
+	// solo el texto, sin «{código}» ni «[Ln= n]», para que el motor no le anteponga «El gancho '…' falló:». Los
+	// privilegios (598, 599) y los códigos HTTP propios (400 a 599) se quedan con su código; lo demás (0, 1, 500 de las
+	// funciones de hoy) va con 409. Un error de sintaxis (100 a 132) es un defecto: se deja pasar como está.
 	dbext.ddm.relanzar::
 	{
+		ec = last_error_code()
 		msg = last_error()
+		do errordet(@false)
+		txt = trim(last_error())
+		if txt != msg { do errordet(@true) }
 		do pop_exception()
-		p = findstr(msg, "} ")
-		if substring(msg, 0, 1) == "{" && p > 0 { msg = substring(msg, p + 2, length(msg) - p - 2) }
-		do rise_error(409, msg)
+		if ec >= 100 && ec <= 132 { do rise_error(ec, msg) }
+		// el texto puede traer delante el código de un rechazo anterior ya relanzado: «{500} texto»
+		p = findstr(txt, "} ")
+		while p > 1 && p < 6 && findstr(txt, "{") == 0
+		{
+			txt = trim(substring(txt, p + 2, length(txt) - p - 2))
+			p = findstr(txt, "} ")
+		}
+		// y el «[Ln= n]» de cada nivel por el que pasó
+		p = findstr(txt, "[Ln=")
+		while p >= 0
+		{
+			r = findstr(substring(txt, p, length(txt) - p), "]")
+			if r < 0 { p = -1 }
+			else
+			{
+				txt = trim(substring(txt, 0, p) + substring(txt, p + r + 1, length(txt) - p - r - 1))
+				p = findstr(txt, "[Ln=")
+			}
+		}
+		code = 409
+		if ec == 598 || ec == 599 || (ec >= 400 && ec < 500) || (ec > 500 && ec <= 599) { code = ec }
+		do rise_error(code, txt)
 	}
 
 	// Campos adicionales (D118): gancho init de create y update de un elemento que declara @"sys_user_fields" json. Une lo
