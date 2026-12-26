@@ -154,6 +154,7 @@ module "Galería de consultas:query"
         namespace "query"
 
         ref entity = entity.read(db,params)
+        do dbr.apps.action.grant(@@(entity,"$actid"))
 
         json_ctrls = ifempty(@@(entity,"$ctrls"),"{}")
         ref controls = from.json(json_ctrls)
@@ -244,6 +245,8 @@ module "Galería de consultas:query"
     }
     create::&db,&params,&data
     {
+        // Guardar SQL que después se ejecuta pide lo mismo que ejecutarlo (/!/dbext/run/)
+        do dbr.apps.action.grant("XBF0")
         @keyfield="id"
         ref ndata=query.Getdata(db,data)
         ref query=query.GetDataQuery(db,params)
@@ -257,6 +260,7 @@ module "Galería de consultas:query"
     }
     update::&db,&params,&data
     {
+        do dbr.apps.action.grant("XBF0")
         @keyfield="id"
         ref ndata=query.Getdata(db,data)
 

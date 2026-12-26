@@ -24,6 +24,8 @@ module ""
 
     list::&db,&params
     {
+        do dbr.apps.action.grant("XB190")
+
         ref packs= dbr.list(db,"SELECT DISTINCT
             COALESCE(p.pack, a.pack_id) AS pack_id,
 
@@ -55,6 +57,8 @@ module ""
     }
     read::&db,&params
     {
+        do dbr.apps.action.grant("XB190")
+
         ref model_logs=dbr.list(db,"SELECT 
         l.sys_pk,TRIM(l.sys_dtcreated)created, 
         -- l.`source`,l.`install`,
@@ -78,6 +82,8 @@ module ""
 
     detail_logs::&db,&params
     {
+        do dbr.apps.action.grant("XB190")
+
         ref log=ifnull(dbr.rec(db,"SELECT 
         l.sys_pk,TRIM(l.sys_dtcreated)created, 
         l.source,
@@ -95,6 +101,8 @@ module ""
     }
     update::&db,&params,&data
     {
+        do dbr.apps.action.grant("XB190")
+
         if trim(@@(params,"$packs")) != ""{do install_pakcs(db,params,data)}
 
         return @null

@@ -5,6 +5,7 @@ module ""
     @table_name="dba_query_cat"
     list::&db,&params
     {
+       do dbr.apps.action.grant("XB140")
        ref entity= entity.list(db,params)
        if parse.bool(@@(params,"$datail_query"))
        {
@@ -18,6 +19,8 @@ module ""
     }
     delete::&db,&params
     {
+       // Quita consultas guardadas: el mismo privilegio que guardarlas (query/model.dk)
+       do dbr.apps.action.grant("XBF0")
        if parse.bool(@@(params,"del_query"))
        {
             res=dbr.execute(db,"delete from dba_query where sys_pk=@_entity_id",params)
@@ -32,6 +35,19 @@ module ""
        return record.create()
     }
     
+    create::&db,&params,&data
+    {
+       do dbr.apps.action.grant("XBF0")
+       return entity.create(db,params,data)
+    }
+    update::&db,&params,&data
+    {
+       do dbr.apps.action.grant("XBF0")
+       return entity.update(db,params,data)
+    }
+
+    point @create to create
+    point @update to update
     point @delete to delete
     point @list to list
 }
