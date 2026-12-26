@@ -109,3 +109,15 @@ Lista completa y por qué: `v12_qa/herramientas/mercurio/reemplazo/` (`privilege
 | PP2 | Un grupo sin ningún privilegio previo | No recibe nada (salvo las reglas de todos los grupos) |
 | PP3 | Quitar a un grupo el privilegio otorgado y volver a correr `install.dkl` | No se le devuelve («ya otorgado antes») |
 | PP4 | Instalación nueva (el paquete no estaba en `sys_packs`) | Las reglas de todos los grupos no reparten nada; se marcan igual |
+
+## Editor de campos adicionales sin variable (1.11.1, Mercurio)
+
+Ensayo de la actualización (bandeja `20261225-2195`): `/!/dbext/userfields/` sin `?var=` respondía 500 «Tipos no
+coinciden» porque el error de `uf_elemento` se perdía dentro del bloque `new p { … }`.
+
+| Caso | Qué hacer | Resultado esperado |
+|---|---|---|
+| UF1 | `GET /!/dbext/userfields/` sin `?var=` (JSON) | 404 «Indique la variable de campos adicionales…» |
+| UF2 | `?var=ventas.venta` (sin `.userfields`) | 404 «… no es una variable de campos adicionales» |
+| UF3 | `?var=ventas.venta.userfields` | 200 con `var`, `titulo`, `config` y `sys_recver` |
+| UF4 | `?var=nada.userfields` | 404 «No existe la variable…» |

@@ -29,7 +29,8 @@ module "Editor de campos adicionales"
 
     uf_variable::&db,&params
     {
-        new p { @"varname": uf_elemento(params) + ".userfields" }
+        e = uf_elemento(params)
+        new p { @"varname": e + ".userfields" }
         ref r = dbr.rec(db,"SELECT sys_pk, IFNULL(sys_recver,0) sys_recver, varname, IFNULL(varcaption,'') varcaption, IFNULL(varvalue,'') varvalue FROM globalvar WHERE varname = @varname",p)
         if isnull(r) { do rise_error(404,"No existe la variable '" + @@(p,"$varname") + "'. La crea el paquete al instalarse: actualícelo.") }
         return r
