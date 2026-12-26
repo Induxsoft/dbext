@@ -61,7 +61,6 @@ module "form.dk"
                         for i = 0; i < @count(logs)
                         {
                             ref l=@item(logs,i)
-                            // ref detail_logs=@@(l,"&logs")
 
                             compatible=ifstr(@@(l,"#compatible"),"Sí","No")
                             success=ifstr(@@(l,"#success"),"Sí","No")
@@ -75,28 +74,6 @@ module "form.dk"
                                 td{"#<success>"}
                                 td("data-label"=""){small(class="text-muted"){"▼ Detalles"}}
                             }
-                            // tr(class="expandable-row")
-                            // {
-                            //     td(colspan="5")
-                            //     {
-                            //         #!
-                            //         if @count(detail_logs) < 1
-                            //         {
-                            //             #$
-                            //             p(class="text-center fw-bold"){"No hay logs"}
-                            //             #!
-                            //         }
-                            //         for j = 0; j < @count(detail_logs)
-                            //         {
-                            //             ref dlogs=@item(detail_logs,j)
-                            //             #$
-                            //             strong{"ID: "}span{"#<@@(dlogs,'$sys_pk')>"}br{}
-                            //             strong{"Acción: "}span{"#<@@(dlogs,'$action')>"}br{}
-                            //             strong{"Mensaje: "}span{"#<@@(dlogs,'$message')>"}
-                            //         }
-                            //         #$
-                            //     }
-                            // }
                         }
                         #$
                     }
@@ -133,12 +110,6 @@ module "form.dk"
                 function toggleDetails(row,sys_pk) 
                 {
                     window.location.href="../"+sys_pk+"/detail_log/"
-                    // var nextRow = row.nextElementSibling;
-                    // if (nextRow && nextRow.classList.contains("expandable-row")) {
-                    //     nextRow.classList.toggle("show");
-                    //     var indicator = row.querySelector("small");
-                    //     indicator.textContent = nextRow.classList.contains("show") ? "▲ Ocultar" : "▼ Detalles";
-                    // }
                 }
             '}
         }

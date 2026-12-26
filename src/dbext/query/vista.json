@@ -1,0 +1,47 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.consulta",
+ "title": "Galería de consultas",
+ "list": {
+  "container": "container-fluid",
+  "source": "queries",
+  "actions": false,
+  "filters_bar": true,
+  "search_param": "fil_text",
+  "search_placeholder": "Buscar ...",
+  "filters": [
+   {
+    "name": "fil_cat",
+    "title": "Filtrar por categoría",
+    "caption": "(Todas las categorías)",
+    "all_value": "-1",
+    "list": "categories",
+    "value": "sys_pk",
+    "text": "descripcion"
+   }
+  ],
+  "table": {
+   "table_footer": "Mostrando los primeros # registros"
+  },
+  "print_title": "Galería de consultas",
+  "columns": [
+   {
+    "field": "id",
+    "caption": "ID",
+    "extra": true
+   },
+   {
+    "field": "title",
+    "caption": "Descripción",
+    "extra": true
+   },
+   {
+    "field": "_actions",
+    "caption": "Acciones",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.id}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Ejecutar</a></div>"
+   }
+  ]
+ }
+}

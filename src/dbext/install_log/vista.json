@@ -1,0 +1,54 @@
+{
+ "$schema": "../../webshell/_lib/mercurio/vista.schema.json",
+ "element": "dbext.bitacora_instalacion",
+ "title": "Paquetes instalados",
+ "list": {
+  "container": "container p-0",
+  "source": "data",
+  "actions": false,
+  "search": false,
+  "hidden": [
+   "copy",
+   "csv",
+   "print",
+   "send"
+  ],
+  "table": {
+   "tableheight": "96%",
+   "table_footer": "Mostrando los primeros # filas"
+  },
+  "columns": [
+   {
+    "field": "pack_id",
+    "caption": "Paquete",
+    "extra": true
+   },
+   {
+    "field": "version",
+    "caption": "Versión esquema",
+    "extra": true
+   },
+   {
+    "field": "version_pack",
+    "caption": "Versión",
+    "extra": true
+   },
+   {
+    "field": "last_install",
+    "caption": "Últ. instalación",
+    "extra": true
+   },
+   {
+    "field": "_actions",
+    "caption": "",
+    "extra": true,
+    "no_print": true,
+    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.pack_id}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Logs</a><button type=\"button\" onclick=\"install_log.reinstalar('${DataRow.pack_id}')\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Reinstalar</button></div>",
+    "align": "center"
+   }
+  ],
+  "scripts": [
+   "/$/dbext/js/install_log.js"
+  ]
+ }
+}

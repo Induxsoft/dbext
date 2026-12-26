@@ -1,7 +1,14 @@
 #include "dkli.dkh"
 #!
-module "QueryController"
+module "Galería de consultas, la lista con la vista común de webshell"
 {
+	/*
+		- Lista: la consulta de hoy (query.list, {queries, categories, titles}), con ?fil_cat= y ?fil_text=.
+		- ./<id>/ (form.dk) conserva su forma: ejecuta el SQL guardado, con filtros y columnas que define cada consulta.
+		- ./<id>/<control>/ y ?_view=: el buscador de un filtro de esa consulta.
+	*/
+	#include "../_lib/mercurio.dkh"
+
     point @list to query.list
     point @read to query.read
     point @create to query.create
@@ -11,4 +18,6 @@ module "QueryController"
         point @list to query.inputkey
         point @read to query.inputkey
     }
+
+	do dbextM.lista("dbext.consulta", "Galería de consultas")
 }

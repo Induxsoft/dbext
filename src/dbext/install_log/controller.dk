@@ -1,8 +1,16 @@
 #include "dkli.dkh"
 #!
-module ""
+module "Bitácora de instalación, la lista con la vista común de webshell"
 {
-    
+	/*
+		- Lista: los paquetes instalados con sus versiones (model.dk). «Reinstalar» llama a la función de hoy
+		  (PATCH ./re-install/?packs=, _static/js/install_log.js).
+		- ./<paquete>/ (form.dk) y ./<id>/detail_log/ (detail_log.dk) conservan su forma: la bitácora de una instalación con sus mensajes.
+	*/
+	#include "../_lib/mercurio.dkh"
+
+	instM.list::&db, &params { return dbextM.renglones(list(db, params), "") }
+
     switch @@(params,"$_view")
     {
         case "detail_log"
@@ -12,4 +20,6 @@ module ""
             break
         }
     }
+
+	if dbextM.lista("dbext.bitacora_instalacion", "Paquetes instalados") { point @list to instM.list }
 }
