@@ -54,7 +54,7 @@ module "model"
         do dbr.commit(db)
         do dbr.apps.action.ext(result)
 
-        return result
+        return tuser_public(result)
 
         exception
         {
@@ -79,7 +79,7 @@ module "model"
         do dbr.commit(db)
         do dbr.apps.action.ext(result)
 
-        return result
+        return tuser_public(result)
 
         exception
         {
@@ -126,6 +126,20 @@ module "model"
             }
         }
         
+        // Tampoco se quita de un grupo con mayor seguridad en el que ya estaba
+        ref secured = dbr.list(db,"SELECT ug.sys_pk, ug.groupid
+            FROM user_usergroup_ uug
+            INNER JOIN usergroup ug ON uug.`groups`=ug.sys_pk
+            INNER JOIN usergroup_sec us ON us.group_id=ug.groupid
+            WHERE uug.users=@user",prm)
+        for i = 0; i < list.count(secured)
+        {
+            ref sec = list.obj(secured, i)
+            keeps = @false
+            for j = 0; j < list.count(groups) { if list.num(groups, j) == @@(sec,"#sys_pk") { keeps = @true } }
+            if not(keeps) { do rise_error(500,"No es posible agregar o quitar usuarios al grupo: "+@@(sec,"$groupid")+" grupo con mayor seguridad.") }
+        }
+
         // Eliminamos todos los registros del usuario indicado
         do dbr.execute(db, "DELETE FROM user_usergroup_ WHERE users=@user", prm)
         // Verificamos si la tabla requiere un sys_guid (tablas creadas con dba)
@@ -152,6 +166,15 @@ module "model"
         }
     }
 
+    // Lo que sale del servidor nunca lleva los resúmenes de la contraseña
+    function tuser_public(&user)
+    {
+        ref res = record.caseinsensitive(user)
+        if field.exist(res,"pwd") { do field.remove(res,"pwd") }
+        if field.exist(res,"pwdmd5") { do field.remove(res,"pwdmd5") }
+        return res
+    }
+
     function tuser_read(&db, &params)
     {
         // if not(dbr.security.isauth(db,@AUT_READ_USUARIO)) { do rise_error(500,"No autorizado") }
@@ -160,7 +183,7 @@ module "model"
         ref res = entity.read(db, params)
         if not(isnull(res)) 
         {
-            ref res = record.caseinsensitive(res)
+            ref res = tuser_public(res)
             res<"groups*">: get_user_groups(db, @@(res, "#sys_pk"))
         }
         return res
@@ -253,7 +276,7 @@ module "model"
 
         return @true
         
-        excepcion
+        exception
         {
             do errordet(@false)
             if dbr.in_transaction(db) { do dbr.rollback(db) }
