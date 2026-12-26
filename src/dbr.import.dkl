@@ -255,7 +255,7 @@ module ""
                     -- Requeridos
                     IFNULL((SELECT id FROM cclaseproducto WHERE (id = @pClase OR const = @pClase)), 0) AS iclase,
                     -- IFNULL((SELECT id FROM ctipoproducto WHERE (id = @pTipo OR const = @pTipo)), 0) AS itipo,
-                    IFNULL((SELECT id FROM cmetodosvaluacion WHERE (id = @pValuacion OR const = @pValuacion)), 99) AS metodovaluacion,
+                    IFNULL((SELECT id FROM cmetodosvaluacion WHERE (id = @pValuacion OR const = @pValuacion)), 0) AS metodovaluacion,
                     IFNULL((SELECT sys_pk FROM linea WHERE (sys_guid = @pLinea OR codigo = @pLinea)), 0) AS ilinea,
                     IFNULL((SELECT sys_pk FROM divisa WHERE (sys_guid = @pDivisa OR codigo = @pDivisa)), 0) AS idivisa,
                     IFNULL((SELECT sys_pk FROM cfgimpuesto WHERE (sys_pk = @pImpuestos OR sys_guid = @pImpuestos OR nombre = @pImpuestos)), 0) AS impuestos,
