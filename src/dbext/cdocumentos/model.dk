@@ -6,7 +6,7 @@ module ""
 
     @table_name = "cdocumentos"
     @keyfield = "id"
-
+    @list_query = "SELECT * FROM #<@table_name> WHERE NOT IFNULL(sys_deleted,0) AND (IFNULL(@search,'') = '' OR id = @search OR const LIKE CONCAT('%',@search,'%'))"
 
     _buildNewEntity :: &data
     {
