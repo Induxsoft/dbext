@@ -1,0 +1,17 @@
+{
+ "package": "dbext",
+ "grants": [
+  {
+   "privilege": "XB82",
+   "any_of": [
+    "XB80"
+   ]
+  },
+  {
+   "privilege": "XB213",
+   "any_of": [
+    "XB210"
+   ]
+  }
+ ]
+}

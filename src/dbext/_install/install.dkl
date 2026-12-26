@@ -38,6 +38,19 @@ program "instalador"
     */
     @jobs_group_id = "XB"
     
+    // Mercurio (bandeja 20261225-2194): ¿el paquete ya estaba instalado? Se lee antes de que el instalador escriba la versión.
+    #include "privilegios_previos.dk"
+    @priv_previos_antes = priv.previos.antes("dbext")
+
     /*************************************************************************************/
     #include "v12.install.lib.dk"
+
+    // Privilegios que esta versión exige, a los grupos que ya usaban la función, una sola vez por base (privilegios_previos.json)
+    codeblock "Privilegios previos"
+    {
+        ref db_priv_previos = dbr.open(qname)
+        do priv.previos.otorgar(db_priv_previos, path.concat(path_install,"privilegios_previos.json"), @priv_previos_antes)
+        do dbr.close(db_priv_previos)
+        exception { do print("Privilegios previos: " + last_error()) }
+    }
 }

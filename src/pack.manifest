@@ -3,8 +3,8 @@
 	"installable": [
 		"dbext"
 	],
-	"version": "1.10.2",
-	"schema_ver": "1.0.20",
+	"version": "1.11.0",
+	"schema_ver": "1.0.21",
 	"requires": [
 		{
 			"id": "dkl-ddm",

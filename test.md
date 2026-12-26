@@ -91,3 +91,21 @@ python3 -I pruebas/ddm/agente.py --host v12ri1.localhost --raiz /srv/v12lab/dkri
 | Consultar: dos nombres con opciones, más de 20, elegir la opción (mandar el código), un solo renglón | dos bloques `[opciones N]` sin `[resultado]`, con el código primero y `hay_mas`; 20 y `hay_mas\|si`; sin opciones; aviso del código |
 | `agente.py` y `servicio.py` con 1.9.0 | iguales (51 de 51; en `dkri1`, `servicio.py` 40 de 48: las 8 que fallan piden `ventas2`, que esa raíz no tiene) |
 | Búsqueda (`GET ?q=`) con 1.9.0 | igual que antes (la respuesta es una lista: no se toma por la de opciones) |
+
+## Privilegios previos (1.11.0, Mercurio)
+
+Esta versión exige privilegios que antes no se pedían. `_install/privilegios_previos.dk` los otorga **una sola vez por base**
+a quien ya usaba la función (reglas en `_install/privilegios_previos.json`; marca en `globalvar.priv_previos_dbext`).
+Lista completa y por qué: `v12_qa/herramientas/mercurio/reemplazo/` (`privileges.json`, `LEEME.md`).
+
+| Privilegio | Lo reciben |
+|---|---|
+| `XB82` | los grupos con XB80 |
+| `XB213` | los grupos con XB210 |
+
+| Caso | Qué hacer | Resultado esperado |
+|---|---|---|
+| PP1 | Actualizar (sube `schema_ver`) una base con la versión anterior y un grupo con el privilegio previo, sin el nuevo | La bitácora de `install.dkl` dice «PRIVILEGIOS QUE ESTA VERSIÓN EXIGE…»; el grupo tiene el nuevo; `priv_previos_dbext` lista los privilegios |
+| PP2 | Un grupo sin ningún privilegio previo | No recibe nada (salvo las reglas de todos los grupos) |
+| PP3 | Quitar a un grupo el privilegio otorgado y volver a correr `install.dkl` | No se le devuelve («ya otorgado antes») |
+| PP4 | Instalación nueva (el paquete no estaba en `sys_packs`) | Las reglas de todos los grupos no reparten nada; se marcan igual |

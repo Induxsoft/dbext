@@ -1,0 +1,134 @@
+#include "dkli.dkh"
+#!
+/*
+    Privilegios previos (V12 Mercurio, bandeja 20261225-2194). Mercurio empezó a exigir privilegios en funciones que
+    antes no los pedían; quien las usaba sería rechazado al actualizar. Este paso otorga cada privilegio nuevo a los
+    grupos que ya podían usar la función, UNA SOLA VEZ por base:
+    - Reglas en privilegios_previos.json (misma carpeta): {"package":"…","grants":[{"privilege":"GC16","any_of":["GC10"]},
+      {"privilege":"XX99","all_groups":true}]}. any_of: los grupos que tienen cualquiera de esos privilegios;
+      all_groups: todos los grupos (la función no pedía nada), solo si el paquete ya estaba instalado;
+      det_any_of: además, por DET y usuario (sitem_det_usr), quien tenía el previo sobre una unidad recibe el nuevo.
+    - Marca en globalvar.priv_previos_<paquete>: ",GC16,GC17," con los ya procesados. Un privilegio marcado no se vuelve
+      a otorgar: si después alguien se lo quita a un grupo, la siguiente actualización no lo devuelve.
+    - Solo agrega renglones en profile (dbr.security.assign no duplica); no quita ni cambia nada.
+    install.dkl llama priv.previos.antes(paquete) ANTES de v12.install.lib.dk (sys_packs todavía dice si ya estaba
+    instalado) y priv.previos.otorgar(...) después (sitem.csv ya importado).
+*/
+module "privilegios previos:priv.previos"
+{
+    // ¿El paquete ya estaba instalado en la base? (sys_packs antes de que el instalador escriba la versión nueva)
+    antes::pack
+    {
+        ref a = commandline("=")
+        qn = trim(@@(a,"$db"))
+        if qn == "" { qn = trim(@@(a,"$bd")) }
+        ref dba = dbr.open(qn)
+        new p { @"pack": pack }
+        n = dbr.num(dba,"SELECT COUNT(*) FROM sys_packs WHERE pack = @pack",p)
+        do dbr.close(dba)
+        return n > 0
+
+        exception
+        {
+            do clear_exceptions()
+            return @true
+        }
+    }
+
+    grupos_con::&db, priv
+    {
+        new p { @"priv": priv }
+        sql = "SELECT DISTINCT g.groupid FROM usergroup g INNER JOIN profile pr ON pr.usergroup = g.sys_pk INNER JOIN sitem s ON s.sys_pk = pr.item WHERE s.itemid = @priv AND IFNULL(g.sys_deleted,0) = 0 AND TRIM(IFNULL(g.groupid,'')) <> ''"
+        return dbr.list(db,sql,p)
+    }
+
+    otorgar::&db, archivo, instalado_antes
+    {
+        ref cfg = from.json(file.rtext(archivo))
+        pack = @@(cfg,"$package")
+        varname = "priv_previos_" + pack
+        new pv { @"v": varname }
+        hechos = trim(dbr.str(db,"SELECT IFNULL(MAX(varvalue),'') FROM globalvar WHERE varname = @v",pv))
+        if hechos == "" { hechos = "," }
+        inicial = hechos
+
+        do print("\nPRIVILEGIOS QUE ESTA VERSIÓN EXIGE, A LOS GRUPOS QUE YA USABAN LA FUNCIÓN (una sola vez)")
+        ref reglas = @@(cfg,"&grants")
+        for i = 0; i < list.count(reglas)
+        {
+            ref r = list.obj(reglas,i)
+            priv = trim(@@(r,"$privilege"))
+            new ps { @"priv": priv }
+            pk = dbr.num(db,"SELECT IFNULL(MAX(sys_pk),0) FROM sitem WHERE itemid = @priv",ps)
+            if contains(hechos,","+priv+",") { do print("- " + priv + ": ya otorgado antes") }
+            if not(contains(hechos,","+priv+",")) && pk <= 0 { do print("- " + priv + ": no está en sitem, no se marca") }
+            if not(contains(hechos,","+priv+",")) && pk > 0
+            {
+                ref grupos = record.create()
+                if field.exist(r,"all_groups") && instalado_antes
+                {
+                    ref todos = dbr.list(db,"SELECT groupid FROM usergroup WHERE IFNULL(sys_deleted,0) = 0 AND TRIM(IFNULL(groupid,'')) <> ''",@null)
+                    for k = 0; k < list.count(todos) { grupos<@@(list.obj(todos,k),"$groupid")>: 1 }
+                }
+                if field.exist(r,"any_of")
+                {
+                    ref previos = @@(r,"&any_of")
+                    for j = 0; j < list.count(previos)
+                    {
+                        ref gl = priv.previos.grupos_con(db,list.str(previos,j))
+                        for k = 0; k < list.count(gl) { grupos<@@(list.obj(gl,k),"$groupid")>: 1 }
+                    }
+                }
+                ref gids = list.create_from_fields(grupos)
+                ref uno = from.json("[]")
+                do list.add(uno,from.json(to.json(priv)))
+                for k = 0; k < list.count(gids)
+                {
+                    g = list.str(gids,k)
+                    codeblock
+                    {
+                        do dbr.security.assign(db,g,uno)
+                        exception
+                        {
+                            do print("  " + g + ": " + last_error())
+                            do clear_exceptions()
+                        }
+                    }
+                }
+                // Privilegio por DET y usuario (sitem_det_usr): quien tenía el previo sobre una unidad recibe el nuevo sobre la misma
+                ndet = 0
+                if field.exist(r,"det_any_of")
+                {
+                    ref dprev = @@(r,"&det_any_of")
+                    for j = 0; j < list.count(dprev)
+                    {
+                        new pd
+                        {
+                            @"prev": list.str(dprev,j)
+                            @"priv": priv
+                        }
+                        ref dl = dbr.list(db,"SELECT DISTINCT a.ref_det_usr FROM sitem_det_usr a WHERE a.itemid = @prev AND IFNULL(a.sys_deleted,0) = 0 AND NOT EXISTS (SELECT 1 FROM sitem_det_usr b WHERE b.ref_det_usr = a.ref_det_usr AND b.itemid = @priv)",pd)
+                        for k = 0; k < list.count(dl)
+                        {
+                            new sdu
+                            {
+                                @"sys_guid": uuid()
+                                @"sys_dtcreated*": now()
+                                @"sys_timestamp*": now()
+                                @"sys_recver": 0
+                                @"ref_det_usr": @@(list.obj(dl,k),"#ref_det_usr")
+                                @"itemid": priv
+                            }
+                            do dbr.insert(db,"sitem_det_usr",sdu)
+                            ndet = ndet + 1
+                        }
+                    }
+                }
+                do print("- " + priv + ": " + str(list.count(gids)) + " grupos revisados, " + str(ndet) + " permisos por DET agregados")
+                hechos = hechos + priv + ","
+            }
+        }
+        if hechos != inicial { do dbr.vars.set(db,varname,hechos) }
+        return hechos
+    }
+}
