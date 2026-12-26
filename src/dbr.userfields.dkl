@@ -24,7 +24,7 @@ module "Campos adicionales:dbr.userfields"
 
 	@dbr_uf_bad = ""
 	@DBR_UF_MAX_NAME = 40
-	@DBR_UF_JS = "/$/dbext/js/userfields.js?v=1"
+	@DBR_UF_JS = "/$/dbext/js/userfields.js?v=1.10.1"
 	@DBR_UF_EDITOR = "/!/dbext/userfields/?var="
 
 	// ---------------------------------------------------------------- apoyo

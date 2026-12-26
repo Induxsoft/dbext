@@ -8,18 +8,19 @@ module "config"
 
     @endpoint_induxsoft_auth_fromv12 = "https://api.induxsoft.net/auth/from-v12/"
     
-    // _STATIC
-    @JS_MAIN = "/$/dbext/js/main.js"
-    @JS_USER = "/$/dbext/js/user.js"
-    @JS_TUSER = "/$/dbext/js/tuser.js"
-    @JS_PROFILE = "/$/dbext/js/profile.js"
-    @JS_GLOBALVAR = "/$/dbext/js/globalvar.js"
-    @CSS_QUERY = "/$/dbext/css/query.css"
-    @CSS_PROFILE = "/$/dbext/css/profile.css"
-    @CSS_GLOBALVAR = "/$/dbext/css/globalvar.css"
-    @CSS_MAIN = "/$/dbext/css/main.css"
-    @JS_AUTHBOX="/$/dbext/js/authbox.js"
-    @JS_DETUSR = "/$/dbext/js/detusr.js"
+    // _STATIC: ?v= con la versión de dbext (rompe la caché al actualizar); igual a "version" de pack.manifest
+    @DBEXT_RES_VER = "1.10.1"
+    @JS_MAIN = "/$/dbext/js/main.js?v=" + @DBEXT_RES_VER
+    @JS_USER = "/$/dbext/js/user.js?v=" + @DBEXT_RES_VER
+    @JS_TUSER = "/$/dbext/js/tuser.js?v=" + @DBEXT_RES_VER
+    @JS_PROFILE = "/$/dbext/js/profile.js?v=" + @DBEXT_RES_VER
+    @JS_GLOBALVAR = "/$/dbext/js/globalvar.js?v=" + @DBEXT_RES_VER
+    @CSS_QUERY = "/$/dbext/css/query.css?v=" + @DBEXT_RES_VER
+    @CSS_PROFILE = "/$/dbext/css/profile.css?v=" + @DBEXT_RES_VER
+    @CSS_GLOBALVAR = "/$/dbext/css/globalvar.css?v=" + @DBEXT_RES_VER
+    @CSS_MAIN = "/$/dbext/css/main.css?v=" + @DBEXT_RES_VER
+    @JS_AUTHBOX="/$/dbext/js/authbox.js?v=" + @DBEXT_RES_VER
+    @JS_DETUSR = "/$/dbext/js/detusr.js?v=" + @DBEXT_RES_VER
 
     @URL_BUSCAR_USUARIO = "/!/dbext/detusr/?_view=search-usr&search=@search"
     @URL_BUSCAR_TIPO_ELEMENTO = "/!/dbext/detusr/?_view=search-det&search=@search"
