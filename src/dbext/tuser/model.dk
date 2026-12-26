@@ -281,7 +281,7 @@ module "model"
             do errordet(@false)
             if dbr.in_transaction(db) { do dbr.rollback(db) }
             do dbr.apps.action.log()
-            do rise_error(500, last_error())
+            do rise_error(last_error_code(), last_error())
         }
     }
 

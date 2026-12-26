@@ -111,7 +111,8 @@ module "model"
             do errordet(@false)
             if dbr.in_transaction(db) { do dbr.rollback(db) }
             do dbr.apps.action.log()
-            do rise_error(500, last_error())
+            // con el código del error (598 sin XB163), como antes de que este bloque corriera
+            do rise_error(last_error_code(), last_error())
         }
     }
 

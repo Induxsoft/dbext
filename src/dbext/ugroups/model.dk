@@ -37,7 +37,7 @@ module "model"
         exception
         {
             if dbr.in_transaction(db){ do dbr.rollback(db) }
-            do rise_error(500, last_error())
+            do rise_error(last_error_code(), last_error())
         }
     }
 

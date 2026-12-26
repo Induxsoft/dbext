@@ -101,7 +101,7 @@ module ":divisa"
 		}
     }
 
-    function update(&db,&params,data)
+    function update(&db,&params,&data)
     {
 		@use_transaction = @false
 
