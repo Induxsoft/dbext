@@ -4,15 +4,11 @@
  "title": "Paquetes instalados",
  "list": {
   "container": "container p-0",
+  "bar": {"class": "my-2 px-0 py-2"},
+  "layout": {"work_area": "container-section pt-2"},
   "source": "data",
   "actions": false,
   "search": false,
-  "hidden": [
-   "copy",
-   "csv",
-   "print",
-   "send"
-  ],
   "table": {
    "tableheight": "96%",
    "table_footer": "Mostrando los primeros # filas"

@@ -4,19 +4,17 @@
  "title": "Usuarios",
  "list": {
   "container": "container p-0",
+  "bar": {"class": "my-2 px-0 py-2"},
+  "layout": {"work_area": "container-section pt-2", "form": "no-print my-1 d-flex py-1", "group": "d-flex gap-2"},
   "source": "usuarios",
   "actions": false,
-  "hidden": [
-   "send",
-   "copy",
-   "csv"
-  ],
   "filters_bar": true,
   "search_param": "s",
   "search_placeholder": "Buscar",
   "filters": [
    {
     "name": "fil_gpo",
+    "class": "form-select rounded-0",
     "title": "Filtrar por grupo",
     "caption": "Todos los grupos",
     "all_value": "-1",

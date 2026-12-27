@@ -5,6 +5,7 @@
  "item_type": "DET08A",
  "list": {
   "container": "container-fluid p-0",
+  "layout": {"work_area": "container-section mt-1 p-2 pt-0", "form": "hide-on-print mb-1", "group": "d-flex gap-2"},
   "source": "data",
   "main": [
    "XB91",

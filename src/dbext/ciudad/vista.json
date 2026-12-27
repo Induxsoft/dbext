@@ -4,6 +4,7 @@
  "title": "Ciudades",
  "list": {
   "container": "container-lg p-0",
+  "layout": {"form": "no-print my-1 d-flex py-1", "filters": "w-100"},
   "bar": {
    "class": "my-2 px-0 py-2",
    "gap": "1"
@@ -41,6 +42,7 @@
   ],
   "exit": "/!/dbext/edoprov/",
   "print_title": "Informe general de Ciudades",
+  "print_footer": false,
   "scripts": [
    "/$/dbext/js/dbext.regiones.js"
   ]

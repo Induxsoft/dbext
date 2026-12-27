@@ -5,6 +5,9 @@
  "item_type": "DET0C4",
  "list": {
   "container": "container",
+  "layout": {
+   "filters": "w-100"
+  },
   "source": "data",
   "filters_bar": true,
   "search_param": "search",

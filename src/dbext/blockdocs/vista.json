@@ -4,6 +4,8 @@
  "title": "Control de folios",
  "list": {
   "container": "container p-0",
+  "bar": {"class": "my-2 px-0 py-2", "order": "refresh,buttons,print,exit"},
+  "layout": {"work_area": "container-section pt-2", "form": "d-flex mb-2 no-print", "filters": "w-100"},
   "source": "data",
   "actions": false,
   "buttons": [
@@ -16,11 +18,6 @@
     "href": "/!/dbext/formatos/",
     "title": "Formatos de impresión en PDF por tipo de documento y serie"
    }
-  ],
-  "hidden": [
-   "send",
-   "copy",
-   "csv"
   ],
   "filters_bar": true,
   "search_param": "s",

@@ -4,6 +4,7 @@
  "title": "Formatos de impresión",
  "list": {
   "container": "container-lg",
+  "layout": {"filters": "w-100"},
   "exit": "/!/dbext/blockdocs/",
   "source": "data",
   "actions": false,

@@ -6,9 +6,7 @@
  "list": {
   "container": "container",
   "source": "data",
-  "period": {
-   "mode": "range"
-  },
+  "period": {"control": "date-range", "from": "fi", "to": "ff", "last": true},
   "search_param": "search",
   "search_placeholder": "Buscar por destinatario...",
   "hidden": [
@@ -20,6 +18,7 @@
   "filters": [
    {
     "name": "status",
+    "class": "form-select",
     "caption": "Todos los estados",
     "options": [
      {
@@ -42,6 +41,7 @@
    },
    {
     "name": "notif_type",
+    "class": "form-select",
     "caption": "Todos los tipos",
     "list": "snd_notif_type",
     "value": "sys_pk",

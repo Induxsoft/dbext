@@ -4,6 +4,10 @@
  "title": "Tipos de solicitudes de autorización",
  "list": {
   "container": "container p-0",
+  "bar": {"class": "my-2 px-0 py-2"},
+  "layout": {
+   "work_area": "container-section pt-2"
+  },
   "source": "data",
   "actions": false,
   "buttons": [
@@ -11,11 +15,6 @@
     "caption": "Agregar",
     "href": "./_new/"
    }
-  ],
-  "hidden": [
-   "send",
-   "copy",
-   "csv"
   ],
   "search": false,
   "table": {
@@ -44,7 +43,7 @@
     "caption": "Acciones",
     "extra": true,
     "no_print": true,
-    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+    "template": "<div class=\"d-flex gap-2 justify-content-center\"><a href=\"/!/dbext/authtpy/${DataRow.sys_pk}/\" class=\"btn btn-sm btn-light\">Editar</a><button type=\"button\" class=\"btn btn-sm btn-light induxsoft-corners btn-main-action m-1\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\">Eliminar</button></div>"
    }
   ]
  },

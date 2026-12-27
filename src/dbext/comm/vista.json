@@ -4,6 +4,7 @@
  "title": "Canales de comunicación",
  "list": {
   "container": "container-fluid p-0",
+  "layout": {"work_area": "container-section mt-1 p-2 pt-0", "form": "no-print my-1 d-flex py-1", "filters": "w-100"},
   "source": "data",
   "actions": false,
   "filters_bar": true,

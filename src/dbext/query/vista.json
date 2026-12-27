@@ -4,6 +4,7 @@
  "title": "Galería de consultas",
  "list": {
   "container": "container-fluid",
+  "layout": {"group": "d-flex gap-2"},
   "source": "queries",
   "actions": false,
   "filters_bar": true,
