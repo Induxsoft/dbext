@@ -43,7 +43,7 @@
     "caption": "Acciones",
     "extra": true,
     "no_print": true,
-    "template": "<div class=\"d-flex gap-2 justify-content-center\"><a href=\"/!/dbext/authtpy/${DataRow.sys_pk}/\" class=\"btn btn-sm btn-light\">Editar</a><button type=\"button\" class=\"btn btn-sm btn-light induxsoft-corners btn-main-action m-1\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\">Eliminar</button></div>"
+    "template": "<div class=\"d-flex gap-2 justify-content-center\"><a href=\"/!/dbext/authtpy/${DataRow.sys_pk}/\" class=\"btn btn-sm btn-light\">Editar</a> <button type=\"button\" class=\"btn btn-sm btn-light induxsoft-corners btn-main-action m-1\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\">Eliminar</button></div>"
    }
   ]
  },
