@@ -5,7 +5,7 @@
  "list": {
   "container": "container p-0",
   "bar": {"class": "my-2 px-0 py-2"},
-  "layout": {"work_area": "container-section pt-2", "form": "no-print my-1", "filters": "row"},
+  "layout": {"work_area": "container-section pt-2", "form": "no-print my-1", "filters": "row", "group": "col-md-6 offset-md-6"},
   "source": "data",
   "actions": false,
   "filters_bar": true,
@@ -35,7 +35,8 @@
       "value": "e1",
       "caption": "Error"
      }
-    ]
+    ],
+    "class": "induxsoft-form-select w-100"
    }
   ],
   "columns": [

@@ -4,7 +4,7 @@
  "title": "Configuraciones de sitios",
  "list": {
   "container": "container-fluid p-0",
-  "layout": {"work_area": "container-section mt-1 p-2 pt-0"},
+  "layout": {"work_area": "container-section mt-1 p-2"},
   "source": "data",
   "actions": false,
   "search": false,

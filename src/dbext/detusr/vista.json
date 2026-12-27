@@ -52,6 +52,7 @@
     "caption": "Información",
     "extra": true
    }
-  ]
+  ],
+  "form_id": "form_filter"
  }
 }
