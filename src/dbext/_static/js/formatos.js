@@ -20,8 +20,12 @@ const formatos = {
     initLista(idTabla) {
         this.tabla = document.getElementById(idTabla);
         this.tabla?.addEventListener("dblclick", () => this.abrir());
-        const vacia = document.querySelector(`#msg_${idTabla} h6`);
-        if (vacia && !window.location.search) vacia.textContent = "Sin formatos, los documentos se imprimen con su diseño de siempre.";
+        if (this.tabla && !this.tabla.DataArray?.length) {
+            const p = document.createElement("p");
+            p.className = "text-muted my-2";
+            p.textContent = "Sin formatos, los documentos se imprimen con su diseño de siempre.";
+            document.getElementById("work_area").prepend(p);
+        }
     },
 
     actual() {
