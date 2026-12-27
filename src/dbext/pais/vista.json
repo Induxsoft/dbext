@@ -3,19 +3,22 @@
  "element": "dbext.pais",
  "title": "Paises",
  "list": {
-  "container": "container-lg",
+  "container": "container-lg p-0",
+  "bar": {
+   "class": "my-2 px-0 py-2",
+   "gap": "1"
+  },
   "source": "data",
   "actions": false,
+  "table_kind": "html",
+  "row_actions": {},
+  "row_click": "../edoprov/?pais={sys_pk}&p={nombre}",
   "buttons": [
    {
     "caption": "Agregar",
+    "title": "Agregar",
     "href": "./_new/"
    }
-  ],
-  "hidden": [
-   "send",
-   "copy",
-   "csv"
   ],
   "filters_bar": true,
   "search_param": "s",
@@ -26,31 +29,21 @@
   "columns": [
    {
     "field": "codigo",
-    "caption": "Código",
-    "template": "<a href=\"../edoprov/?pais=${DataRow.sys_pk}&p=${encodeURIComponent(DataRow.nombre)}\" style=\"display:block;color:inherit;text-decoration:none;\">${DataRow.codigo ?? ''}</a>"
+    "caption": "Código"
    },
    {
     "field": "codigotel",
-    "caption": "Código de área",
-    "template": "<a href=\"../edoprov/?pais=${DataRow.sys_pk}&p=${encodeURIComponent(DataRow.nombre)}\" style=\"display:block;color:inherit;text-decoration:none;\">${DataRow.codigotel ?? ''}</a>"
+    "caption": "Código de área"
    },
    {
     "field": "nombre",
-    "caption": "Nombre",
-    "template": "<a href=\"../edoprov/?pais=${DataRow.sys_pk}&p=${encodeURIComponent(DataRow.nombre)}\" style=\"display:block;color:inherit;text-decoration:none;\">${DataRow.nombre ?? ''}</a>"
-   },
-   {
-    "field": "_actions",
-    "caption": "Acciones",
-    "extra": true,
-    "no_print": true,
-    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+    "caption": "Nombre"
    }
   ],
   "print_title": "Informe general de Paises"
  },
  "form": {
-  "container": "container",
+  "container": "container p-0",
   "title": {
    "new": "Agregar País",
    "edit": "Editar País"
@@ -70,41 +63,50 @@
     "fields": [
      {
       "field": "codigo",
-      "caption": "Código",
-      "col": "col-lg-2 col-sm-3 col-6"
+      "caption": "Código:",
+      "col": "col-lg-2 col-sm-3 col-6",
+      "main": true
      },
      {
       "field": "codigotel",
-      "caption": "Código de área",
+      "caption": "Código de área:",
       "col": "col-lg-2 col-sm-3 col-6"
      },
      {
       "field": "nombre",
-      "caption": "Nombre",
-      "col": "col-lg-8 col-sm-6"
+      "caption": "Nombre:",
+      "col": "col-lg-8 col-sm-6",
+      "main": true,
+      "maxlength": "50"
      },
      {
       "field": "th_sep",
-      "caption": "Separador de Miles",
+      "caption": "Separador de Miles:",
       "col": "col-lg-3 col-6"
      },
      {
       "field": "dc_sep",
-      "caption": "Separador de Decimales",
+      "caption": "Separador de Decimales:",
       "col": "col-lg-3 col-6"
      },
      {
       "field": "iso3166",
-      "caption": "Código alfa-2 (ISO 3166-1)",
+      "caption": "Código alfa-2 (ISO 3166-1):",
       "col": "col-lg-3 col-6"
      },
      {
       "field": "iso3166_a3",
-      "caption": "Código alfa-3 (ISO 3166-1)",
+      "caption": "Código alfa-3 (ISO 3166-1):",
       "col": "col-lg-3 col-6"
      }
     ]
    }
-  ]
+  ],
+  "look": {
+   "bar": "icons",
+   "label": "form-label",
+   "label_for": false,
+   "form": ""
+  }
  }
 }

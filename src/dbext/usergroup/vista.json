@@ -4,18 +4,19 @@
  "title": "Grupos de usuarios",
  "list": {
   "container": "container p-0",
+  "bar": {
+   "class": "my-2 px-0 py-2"
+  },
   "source": "data",
   "actions": false,
+  "table_kind": "html",
+  "table_class": "table",
+  "row_actions": {},
   "buttons": [
    {
     "caption": "Agregar",
     "href": "./_new/"
    }
-  ],
-  "hidden": [
-   "send",
-   "copy",
-   "csv"
   ],
   "filters_bar": true,
   "search_param": "s",
@@ -35,18 +36,11 @@
    {
     "field": "notes",
     "caption": "Notas"
-   },
-   {
-    "field": "_actions",
-    "caption": "Acciones",
-    "extra": true,
-    "no_print": true,
-    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
    }
   ]
  },
  "form": {
-  "container": "container",
+  "container": "container p-0",
   "title": {
    "new": "Agregar grupo de usuarios",
    "edit": "Editar grupo de usuarios"
@@ -69,26 +63,43 @@
   ],
   "sections": [
    {
+    "class": "mt-2",
     "fields": [
      {
       "field": "groupid",
-      "caption": "Nombre (ID)",
-      "col": "col-sm-4"
+      "caption": "Nombre (ID):",
+      "col": "col-sm-4",
+      "main": true,
+      "input_class": "mb-2",
+      "maxlength": "15"
      },
      {
       "field": "description",
-      "caption": "Descripción",
-      "col": "col-sm-8"
-     },
+      "caption": "Descripción:",
+      "col": "col-sm-8",
+      "main": true,
+      "input_class": "mb-2"
+     }
+    ]
+   },
+   {
+    "row": false,
+    "fields": [
      {
       "field": "notes",
-      "caption": "Notas",
-      "col": "col-12",
-      "control": "memo"
+      "caption": "Notas:",
+      "col": "",
+      "control": "memo",
+      "input_class": "mb-2"
      }
     ]
    }
   ],
-  "script": "/$/dbext/js/usergroup.js"
+  "script": "/$/dbext/js/usergroup.js",
+  "look": {
+   "bar": "icons",
+   "tag": "small",
+   "form": ""
+  }
  }
 }

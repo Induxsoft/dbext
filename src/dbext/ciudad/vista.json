@@ -3,19 +3,21 @@
  "element": "dbext.ciudad",
  "title": "Ciudades",
  "list": {
-  "container": "container-lg",
+  "container": "container-lg p-0",
+  "bar": {
+   "class": "my-2 px-0 py-2",
+   "gap": "1"
+  },
   "source": "data",
   "actions": false,
+  "table_kind": "html",
+  "row_actions": {},
   "buttons": [
    {
     "caption": "Agregar",
+    "title": "Agregar",
     "href": "./_new/"
    }
-  ],
-  "hidden": [
-   "send",
-   "copy",
-   "csv"
   ],
   "filters_bar": true,
   "search_param": "s",
@@ -35,13 +37,6 @@
    {
     "field": "estado",
     "caption": "Estado"
-   },
-   {
-    "field": "_actions",
-    "caption": "Acciones",
-    "extra": true,
-    "no_print": true,
-    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/${DataRow._qs ?? ''}\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
    }
   ],
   "exit": "/!/dbext/edoprov/",
@@ -51,7 +46,7 @@
   ]
  },
  "form": {
-  "container": "container",
+  "container": "container p-0",
   "title": {
    "new": "Agregar Ciudad",
    "edit": "Editar Ciudad"
@@ -68,34 +63,48 @@
   ],
   "sections": [
    {
+    "class": "mb-2",
     "fields": [
      {
       "field": "codigo",
-      "caption": "Código",
-      "col": "col-sm-3"
+      "caption": "Código:",
+      "col": "col-sm-3",
+      "main": true
      },
      {
       "field": "nombre",
-      "caption": "Nombre",
-      "col": "col-sm-7"
+      "caption": "Nombre:",
+      "col": "col-sm-7",
+      "main": true
      },
      {
       "field": "codigotel",
-      "caption": "Código de área",
+      "caption": "Código de área:",
       "col": "col-sm-2"
-     },
+     }
+    ]
+   },
+   {
+    "class": "mb-2",
+    "fields": [
      {
       "field": "estado",
-      "caption": "Estado",
+      "caption": "Estado:",
       "col": "col-12",
       "control": "select",
       "list": "estados",
       "value": "sys_pk",
-      "text": "nombre"
+      "text": "nombre",
+      "required": false
      }
     ]
    }
   ],
-  "script": "/$/dbext/js/dbext.regiones.js"
+  "script": "/$/dbext/js/dbext.regiones.js",
+  "look": {
+   "bar": "icons",
+   "tag": "small",
+   "form": ""
+  }
  }
 }

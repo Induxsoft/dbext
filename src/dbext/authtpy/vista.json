@@ -66,13 +66,13 @@
     "fields": [
      {
       "field": "id",
-      "caption": "ID",
+      "caption": "ID:",
       "col": "col-md-2",
       "readonly_edit": true
      },
      {
       "field": "grupo",
-      "caption": "Grupo",
+      "caption": "Grupo:",
       "col": "col-md-3",
       "control": "select",
       "list": "grupos",
@@ -81,12 +81,17 @@
      },
      {
       "field": "min_users",
-      "caption": "Min. de usuario",
-      "col": "col-md-3"
+      "caption": "Min. de usuario:",
+      "col": "col-md-3",
+      "type": "number",
+      "required": true,
+      "attrs": {
+       "min": "1"
+      }
      },
      {
       "field": "usuario_maestro",
-      "caption": "Usuario maestro",
+      "caption": "Usuario maestro:",
       "col": "col-md-4",
       "control": "select",
       "list": "usuarios",
@@ -94,30 +99,45 @@
       "text": "username",
       "empty": true,
       "empty_text": "Ninguno"
-     },
+     }
+    ]
+   },
+   {
+    "fields": [
      {
       "field": "text",
-      "caption": "Texto",
-      "col": "col-md-6"
+      "caption": "Texto:",
+      "col": "col-md-6",
+      "required": false
      },
      {
       "field": "autologin",
       "caption": "Auto login",
-      "col": "col-md-2",
-      "control": "check"
-     },
-     {
-      "break": true
-     },
+      "col": "col-md-2 mt-2 d-flex align-items-center",
+      "control": "check",
+      "plain": true
+     }
+    ]
+   },
+   {
+    "row": false,
+    "fields": [
      {
       "field": "view",
-      "caption": "View",
-      "col": "col-12",
-      "control": "memo"
+      "caption": "View:",
+      "col": "col-md-12",
+      "control": "memo",
+      "required": true
      }
     ]
    }
   ],
-  "script": "/$/dbext/js/dbext.catalogos.js"
+  "script": "/$/dbext/js/dbext.catalogos.js",
+  "look": {
+   "bar": "icons",
+   "tag": "label",
+   "label_for": false,
+   "form": ""
+  }
  }
 }

@@ -3,19 +3,21 @@
  "element": "dbext.divisa",
  "title": "Divisas",
  "list": {
-  "container": "container-lg",
+  "container": "container-lg p-0",
+  "bar": {
+   "class": "my-2 px-0 py-2",
+   "gap": "1"
+  },
   "source": "data",
   "actions": false,
+  "table_kind": "html",
+  "row_actions": {},
   "buttons": [
    {
     "caption": "Agregar",
+    "title": "Agregar",
     "href": "./_new/"
    }
-  ],
-  "hidden": [
-   "send",
-   "copy",
-   "csv"
   ],
   "filters_bar": true,
   "search_param": "s",
@@ -40,19 +42,12 @@
    {
     "field": "decimales",
     "caption": "Decimales"
-   },
-   {
-    "field": "_actions",
-    "caption": "Acciones",
-    "extra": true,
-    "no_print": true,
-    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
    }
   ],
   "print_title": "Informe general de Divisas"
  },
  "form": {
-  "container": "container",
+  "container": "container p-3",
   "title": {
    "new": "Agregar Divisa",
    "edit": "Editar Divisa"
@@ -72,33 +67,40 @@
     "fields": [
      {
       "field": "codigo",
-      "caption": "Código",
+      "caption": "Código:",
       "col": "col-lg-2 col-sm-3",
       "placeholder": "<A>",
       "main": true
      },
      {
       "field": "descripcion",
-      "caption": "Descripción",
-      "col": "col-lg-10 col-sm-9"
+      "caption": "Descripción:",
+      "col": "col-lg-10 col-sm-9",
+      "main": true
      },
      {
       "field": "tcambio",
-      "caption": "Tipo de cambio",
+      "caption": "Tipo de cambio:",
       "col": "col-lg-4 col-sm-4 col-6",
-      "main": true,
-      "zero": true
+      "zero": true,
+      "main": true
      },
      {
       "field": "decimales",
-      "caption": "Decimales",
-      "col": "col-sm-4 col-6",
-      "main": true,
-      "zero": true
+      "caption": "Decimales:",
+      "col": "col-sm-2 col-sm-4 col-6",
+      "zero": true,
+      "main": true
      }
-    ]
+    ],
+    "class": "mb-3"
    }
   ],
-  "script": "/$/dbext/js/dbext.catalogos.js"
+  "script": "/$/dbext/js/dbext.catalogos.js",
+  "look": {
+   "bar": "icons",
+   "tag": "small",
+   "form": ""
+  }
  }
 }

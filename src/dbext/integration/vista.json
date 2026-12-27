@@ -75,44 +75,55 @@
     "fields": [
      {
       "field": "id",
-      "caption": "ID",
-      "col": "col-md-3"
+      "caption": "ID:",
+      "col": "col-md-3",
+      "main": true
      },
      {
       "field": "pack_id",
-      "caption": "Paquete",
+      "caption": "Paquete:",
       "col": "col-md-6",
       "control": "select",
       "list": "paquetes",
       "value": "pack",
-      "text": "pack"
+      "text": "pack",
+      "main": true
      },
      {
       "field": "disabled",
       "caption": "Inactivo",
-      "col": "col-md-3",
-      "control": "check"
+      "col": "col-md-3 mt-4 gap-2",
+      "control": "check",
+      "check_class": "",
+      "label_class": "fw-bold"
      },
      {
       "field": "description",
-      "caption": "Descripción",
-      "col": "col-md-12"
+      "caption": "Descripción:",
+      "col": "col-md-12",
+      "main": true
      },
      {
       "field": "source",
-      "caption": "Source",
+      "caption": "Source:",
       "col": "col-md-12",
-      "control": "memo",
-      "rows": 1
+      "control": "text",
+      "main": true,
+      "maxlength": "1024"
      },
      {
       "field": "token",
-      "caption": "Token",
+      "caption": "Token:",
       "col": "col-md-12"
      }
     ]
    }
   ],
-  "script": "/$/dbext/js/dbext.catalogos.js"
+  "script": "/$/dbext/js/dbext.catalogos.js",
+  "look": {
+   "bar": "icons",
+   "tag": "label",
+   "form": ""
+  }
  }
 }

@@ -83,36 +83,62 @@
     "caption": "General",
     "sections": [
      {
+      "class": "mb-2 mt-4",
       "fields": [
        {
         "field": "documento",
-        "caption": "Documento",
+        "caption": "Documento:",
         "col": "col-sm-6",
         "control": "select",
         "list": "docs",
         "value": "id",
-        "text": "descripcion"
-       },
-       {
-        "field": "serie",
-        "caption": "Serie",
-        "col": "col-sm-6",
+        "text": "descripcion",
         "main": true
        },
        {
+        "field": "serie",
+        "caption": "Serie:",
+        "col": "col-sm-6",
+        "main": true,
+        "input_class": "mb-2",
+        "required": true,
+        "maxlength": "10"
+       }
+      ]
+     },
+     {
+      "class": "mb-2",
+      "fields": [
+       {
         "field": "finicial",
-        "caption": "Folio inicial",
-        "col": "col-md-6"
+        "caption": "Folio inicial:",
+        "col": "col-md-6",
+        "main": true,
+        "input_class": "mb-2",
+        "type": "number",
+        "attrs": {
+         "min": "1"
+        },
+        "required": false
        },
        {
         "field": "fultimo",
-        "caption": "Folio final",
+        "caption": "Folio final:",
         "col": "col-md-6",
-        "zero": true
-       },
+        "zero": true,
+        "main": true,
+        "input_class": "mb-2",
+        "type": "number",
+        "readonly": true,
+        "required": false
+       }
+      ]
+     },
+     {
+      "fields": [
        {
         "field": "ubicacion",
-        "caption": "Ubicación",
+        "caption": "Ubicación:",
         "col": "col-md-6",
         "lookup": {
          "source": "ubicacion",
@@ -124,20 +150,30 @@
        },
        {
         "field": "format_ref",
-        "caption": "Formato de referencia",
-        "col": "col-md-3"
+        "caption": "Formato de referencia:",
+        "col": "col-md-3",
+        "tag": "label",
+        "main": true
        },
        {
-        "field": "activo",
-        "caption": "Activo",
-        "col": "col-auto",
-        "control": "check"
-       },
-       {
-        "field": "fiscal",
-        "caption": "Fiscal",
-        "col": "col-auto",
-        "control": "check"
+        "group": [
+         {
+          "field": "activo",
+          "caption": "Activo",
+          "col": "m-1",
+          "control": "check",
+          "plain": true
+         },
+         {
+          "field": "fiscal",
+          "caption": "Fiscal",
+          "col": "m-1",
+          "control": "check",
+          "plain": true
+         }
+        ],
+        "col": "col-md-3",
+        "class": "d-flex mt-4"
        }
       ]
      }
@@ -147,29 +183,48 @@
     "caption": "Otros datos",
     "sections": [
      {
+      "row": false,
       "fields": [
        {
         "field": "datos",
-        "caption": "Notas",
-        "col": "col-12",
-        "control": "memo"
-       },
+        "caption": "Notas:",
+        "col": "",
+        "control": "memo",
+        "input_class": "mb-2",
+        "tag": "label",
+        "maxlength": "255"
+       }
+      ]
+     },
+     {
+      "fields": [
        {
         "field": "idcontrol",
-        "caption": "ID control",
-        "col": "col-md-6"
+        "caption": "ID control:",
+        "col": "col-md-6",
+        "input_class": "mb-2",
+        "tag": "label"
        },
        {
         "field": "numcontrol",
-        "caption": "Número de control",
+        "caption": "Número de control:",
         "col": "col-md-6",
-        "zero": true
+        "zero": true,
+        "input_class": "mb-2",
+        "tag": "label",
+        "type": "number"
        }
       ]
      }
     ]
    }
   ],
-  "script": "/$/dbext/js/dbext.catalogos.js"
+  "script": "/$/dbext/js/dbext.catalogos.js",
+  "look": {
+   "bar": "icons",
+   "tag": "small",
+   "form": "",
+   "tabs": "mt-3"
+  }
  }
 }

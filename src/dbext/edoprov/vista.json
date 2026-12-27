@@ -3,19 +3,22 @@
  "element": "dbext.estado",
  "title": "Estados",
  "list": {
-  "container": "container-lg",
+  "container": "container-lg p-0",
+  "bar": {
+   "class": "my-2 px-0 py-2",
+   "gap": "1"
+  },
   "source": "data",
   "actions": false,
+  "table_kind": "html",
+  "row_actions": {},
+  "row_click": "../ciudad/?edo={sys_pk}&e={nombre}&p={_pais}",
   "buttons": [
    {
     "caption": "Agregar",
+    "title": "Agregar",
     "href": "./_new/"
    }
-  ],
-  "hidden": [
-   "send",
-   "copy",
-   "csv"
   ],
   "filters_bar": true,
   "search_param": "s",
@@ -26,25 +29,15 @@
   "columns": [
    {
     "field": "codigo",
-    "caption": "Código",
-    "template": "<a href=\"../ciudad/?edo=${DataRow.sys_pk}&e=${encodeURIComponent(DataRow.nombre)}&p=${DataRow._pais ?? ''}\" style=\"display:block;color:inherit;text-decoration:none;\">${DataRow.codigo ?? ''}</a>"
+    "caption": "Código"
    },
    {
     "field": "nombre",
-    "caption": "Nombre",
-    "template": "<a href=\"../ciudad/?edo=${DataRow.sys_pk}&e=${encodeURIComponent(DataRow.nombre)}&p=${DataRow._pais ?? ''}\" style=\"display:block;color:inherit;text-decoration:none;\">${DataRow.nombre ?? ''}</a>"
+    "caption": "Nombre"
    },
    {
     "field": "pais",
-    "caption": "País",
-    "template": "<a href=\"../ciudad/?edo=${DataRow.sys_pk}&e=${encodeURIComponent(DataRow.nombre)}&p=${DataRow._pais ?? ''}\" style=\"display:block;color:inherit;text-decoration:none;\">${DataRow.pais ?? ''}</a>"
-   },
-   {
-    "field": "_actions",
-    "caption": "Acciones",
-    "extra": true,
-    "no_print": true,
-    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/${DataRow._qs ?? ''}\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
+    "caption": "País"
    }
   ],
   "exit": "/!/dbext/pais/",
@@ -54,7 +47,7 @@
   ]
  },
  "form": {
-  "container": "container",
+  "container": "container p-0",
   "title": {
    "new": "Agregar Estado",
    "edit": "Editar Estado"
@@ -71,29 +64,44 @@
   ],
   "sections": [
    {
+    "class": "mb-2",
     "fields": [
      {
       "field": "codigo",
-      "caption": "Código",
-      "col": "col-sm-2"
+      "caption": "Código:",
+      "col": "col-sm-2",
+      "main": true
      },
      {
       "field": "nombre",
-      "caption": "Nombre",
-      "col": "col-sm-10"
-     },
+      "caption": "Nombre:",
+      "col": "col-sm-10",
+      "main": true
+     }
+    ]
+   },
+   {
+    "row": false,
+    "fields": [
      {
       "field": "pais",
-      "caption": "País",
-      "col": "col-12",
+      "caption": "País:",
+      "col": "mb-3",
       "control": "select",
       "list": "paises",
       "value": "sys_pk",
-      "text": "nombre"
+      "text": "nombre",
+      "label_class": "form-label",
+      "required": false
      }
     ]
    }
   ],
-  "script": "/$/dbext/js/dbext.regiones.js"
+  "script": "/$/dbext/js/dbext.regiones.js",
+  "look": {
+   "bar": "icons",
+   "tag": "small",
+   "form": ""
+  }
  }
 }
