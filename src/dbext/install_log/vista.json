@@ -4,15 +4,12 @@
  "title": "Paquetes instalados",
  "list": {
   "container": "container p-0",
-  "bar": {"class": "my-2 px-0 py-2"},
+  "bar": {"class": "my-2 px-0 py-2", "order": "refresh,exit"},
   "layout": {"work_area": "container-section pt-2"},
   "source": "data",
   "actions": false,
   "search": false,
-  "table": {
-   "tableheight": "96%",
-   "table_footer": "Mostrando los primeros # filas"
-  },
+  "table": {"tableheight": "96%", "table_footer": "Mostrando los primeros # filas", "control_styles": "tbody tr:hover { background-color: var(--et-hover-bg, var(--et-t-hover-bg, #F5F5F5)) !important; } .EdiTable-Row-Selected { background-color:unset !important; color:unset !important; }"},
   "columns": [
    {
     "field": "pack_id",
@@ -39,7 +36,7 @@
     "caption": "",
     "extra": true,
     "no_print": true,
-    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.pack_id}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Logs</a><button type=\"button\" onclick=\"install_log.reinstalar('${DataRow.pack_id}')\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Reinstalar</button></div>",
+    "template": "<div style=\"display:flex;gap:8px;justify-content:center;width:100%;\" class=\"no-print\"><a href=\"./${DataRow.pack_id}/\" style=\"cursor:pointer; text-decoration:none; border:1px solid var(--et-input-border, var(--ixt-input-border, gray)); outline:none; padding: 0px 8px; background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5)); color:var(--et-fg, var(--ixt-fg, #000000));\">Logs</a><button onclick=\"install_log.reinstalar('${DataRow.pack_id}')\" style=\"cursor:pointer; text-decoration:none; border:1px solid var(--et-input-border, var(--ixt-input-border, gray)); outline:none; padding: 0px 8px; background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5)); color:var(--et-fg, var(--ixt-fg, #000000));\">Reinstalar</button></div>",
     "align": "center"
    }
   ],
