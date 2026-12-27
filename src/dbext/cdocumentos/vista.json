@@ -71,7 +71,11 @@
    "input": "form-control",
    "form": "mb-3 px-1",
    "error": "alert alert-danger alert-dismissible fade show mb-2 pb-1",
-   "error_close": true
+   "error_close": true,
+   "css": [
+    "/$/dbext/css/main.css"
+   ],
+   "work": "overflow-y:auto; overflow-x:hidden;"
   }
  }
 }

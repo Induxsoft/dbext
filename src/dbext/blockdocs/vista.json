@@ -4,8 +4,15 @@
  "title": "Control de folios",
  "list": {
   "container": "container p-0",
-  "bar": {"class": "my-2 px-0 py-2", "order": "refresh,buttons,print,exit"},
-  "layout": {"work_area": "container-section pt-2", "form": "d-flex mb-2 no-print", "filters": "w-100"},
+  "bar": {
+   "class": "my-2 px-0 py-2",
+   "order": "refresh,buttons,print,exit"
+  },
+  "layout": {
+   "work_area": "container-section pt-2",
+   "form": "d-flex mb-2 no-print",
+   "filters": "w-100"
+  },
   "source": "data",
   "actions": false,
   "buttons": [
@@ -21,45 +28,21 @@
   ],
   "filters_bar": true,
   "search_param": "s",
+  "search_button": true,
   "search_placeholder": "Buscar",
   "table": {
    "table_footer": ""
   },
+  "table_kind": "html",
+  "table_class": "table",
+  "row_actions": {},
   "columns": [
-   {
-    "field": "tipo",
-    "caption": "Documento",
-    "extra": true
-   },
-   {
-    "field": "serie",
-    "caption": "Serie"
-   },
-   {
-    "field": "finicial",
-    "caption": "Folio inicial"
-   },
-   {
-    "field": "fultimo",
-    "caption": "Folio final"
-   },
-   {
-    "field": "factivo",
-    "caption": "Estado",
-    "extra": true
-   },
-   {
-    "field": "ffiscal",
-    "caption": "Fiscal",
-    "extra": true
-   },
-   {
-    "field": "_actions",
-    "caption": "Acciones",
-    "extra": true,
-    "no_print": true,
-    "template": "<div class=\"no-print\" style=\"display:flex;gap:8px;justify-content:center;width:100%;\"><a href=\"./${DataRow.sys_pk}/\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Editar</a><button type=\"button\" onclick=\"InduxsoftCrudlModel.Delete(${DataRow.sys_pk})\" style=\"cursor:pointer;text-decoration:none;padding:0px 8px;border:none;outline:none;background-color:var(--et-header-bg, var(--ixt-header-bg, #F5F5F5));color:var(--et-fg, var(--ixt-fg, #000));\">Eliminar</button></div>"
-   }
+   {"field": "tipo", "caption": "Documento", "extra": true},
+   {"field": "serie", "caption": "Serie"},
+   {"field": "finicial", "caption": "Folio inicial"},
+   {"field": "fultimo", "caption": "Folio final"},
+   {"field": "factivo", "caption": "Estado", "extra": true},
+   {"field": "ffiscal", "caption": "Fiscal", "extra": true}
   ]
  },
  "form": {

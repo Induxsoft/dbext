@@ -21,7 +21,8 @@
             }
         },
         'dbext.tipo_autorizacion': {
-            atributos: { min_users: { type: 'number', min: '1', required: '' }, view: { required: '' } }
+            // como siempre, en el alta el mínimo de usuarios se escribe (el DDM lo propone en 1)
+            listo: () => { if (nuevo) control('min_users').value = ''; }
         },
         'dbext.tipo_documento': {
             atributos: { id: { type: 'number', placeholder: String(1 + Math.floor(Math.random() * 100)) } },

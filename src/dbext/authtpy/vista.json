@@ -136,7 +136,10 @@
    "bar": "icons",
    "tag": "label",
    "label_for": false,
-   "form": ""
+   "form": "",
+   "css": [
+    "/$/dbext/css/main.css"
+   ]
   }
  }
 }
