@@ -29,6 +29,13 @@
 
     // Guardar y Salir regresan a la lista de donde se llegó: V12Document agrega data-mv-keep a sus direcciones
     function formulario(f) {
+        // Lo obligatorio, con la ventana de siempre
+        const D = global.V12Document, revisa = D.check;
+        D.check = function () {
+            const falta = [['codigo', 'Código'], ['nombre', 'Nombre']].find(([n]) => f.querySelector('[name="' + n + '"]').value === '');
+            if (falta) { alert('Rellene el campo: ' + falta[1]); return false; }
+            return revisa.apply(D, arguments);
+        };
         const edo = numero('edo'), p = numero('p');
         const deEstado = f.getAttribute('data-el-element') === 'dbext.estado';
         const conserva = deEstado ? (p ? 'pais=' + p : '') : (edo ? 'edo=' + edo + '&p=' + p : '');

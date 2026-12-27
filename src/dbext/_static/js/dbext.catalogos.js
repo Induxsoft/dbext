@@ -25,6 +25,8 @@
             listo: () => { if (nuevo) control('min_users').value = ''; }
         },
         'dbext.tipo_documento': {
+            // La lista de este catálogo selecciona por id
+            listo: () => { const ir = D.go; D.go = (url, aviso) => ir(url.indexOf('_select=') < 0 ? url + '?_select=' + control('id').value + '&_key=id' : url, aviso); },
             atributos: { id: { type: 'number', placeholder: String(1 + Math.floor(Math.random() * 100)) } },
             solo_ver: nuevo ? [] : ['id']   // la clave no se cambia
         },
