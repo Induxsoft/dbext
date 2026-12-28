@@ -42,7 +42,11 @@ module "Plomería común de los ganchos del DDM:"
 	// de la base (MySQL, information_schema) y, si hay algo, rechaza con 409 y un mensaje que dice qué lo usa. Así la baja
 	// se rechaza entera y nada queda a medias (hoy la pantalla, en lugar de rechazar, lo marca borrado con ~sys_pk).
 	// «que» es lo que se da de baja («el cliente CF06»). Sin llaves foráneas no detiene nada: el borrado sigue.
-	dbext.ddm.sin_dependientes::&db, tabla, id, que
+	dbext.ddm.sin_dependientes::&db, tabla, id, que { return dbext.ddm.sin_usos(db, tabla, id, que, "") }
+
+	// Igual, y además cuenta las columnas de «otras» («venta.iagente,cliente.agente»): las que apuntan a ese registro sin
+	// llave foránea en la base. La tabla o columna que no exista en esta base se salta.
+	dbext.ddm.sin_usos::&db, tabla, id, que, otras
 	{
 		new p
 		{
@@ -50,19 +54,44 @@ module "Plomería común de los ganchos del DDM:"
 			@"id": id
 		}
 		ref fk = dbr.table(db, "SELECT LOWER(table_name), column_name FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND LOWER(referenced_table_name) = @t AND referenced_column_name = 'sys_pk' ORDER BY 1, 2", p)
-		new nombres {$$ "venta": "ventas", "dcxc": "movimientos de cuentas por cobrar", "compra": "compras", "dcxp": "movimientos de cuentas por pagar", "producto": "productos", "movcuenta": "movimientos de bancos", "ut_gasto": "gastos", "porteador": "porteadores", "precioventa": "listas de precios", "cxc_contacto_cobranza": "contactos de cobranza", "rr_plan": "planes de RecuRent", "usrcli": "usuarios del cliente", "cliente_grupoclientes_": "grupos de clientes", "cliente_final": "clientes finales", "ecomm_cart": "carritos de la tienda", "clientsecret": "secretos del cliente" $$}
-		usos = ""
-		for i = 0; i < table.rows(fk)
+		new nombres {$$ "venta": "ventas", "dcxc": "movimientos de cuentas por cobrar", "compra": "compras", "dcxp": "movimientos de cuentas por pagar", "producto": "productos", "movcuenta": "movimientos de bancos", "ut_gasto": "gastos", "porteador": "porteadores", "precioventa": "listas de precios", "cxc_contacto_cobranza": "contactos de cobranza", "rr_plan": "planes de RecuRent", "usrcli": "usuarios del cliente", "cliente_grupoclientes_": "grupos de clientes", "cliente_final": "clientes finales", "ecomm_cart": "carritos de la tienda", "clientsecret": "secretos del cliente", "orden": "órdenes del restaurante", "cajero": "cajeros", "caja": "cajas", "dcardex": "movimientos de inventario", "existencias": "existencias", "dventa": "partidas de ventas", "cconsumo": "centros de consumo", "cmpreq": "requisiciones", "cmpreq_cc": "requisiciones", "cconsumo_cproduccion_": "órdenes de producción", "ut_maxmin": "máximos y mínimos", "clotexalmacen": "lotes", "serie": "series", "cproduccion": "órdenes de producción", "dprod_odes": "órdenes de conversión", "inv_orden_traspaso": "traspasos", "log_lugar": "lugares de logística", "log_orden_parada": "órdenes de traslado", "unidad_almacen": "unidades de la organización", "mxcfdi_ordenfac": "órdenes de facturación" $$}
+		ref cols = list.create()
+		for i = 0; i < table.rows(fk) { do list.add(cols, cell.str(fk, i, 0) + "." + cell.str(fk, i, 1)) }
+		if otras != ""
 		{
-			t = cell.str(fk, i, 0)
-			n = dbr.num(db, "SELECT COUNT(*) FROM `" + t + "` WHERE `" + cell.str(fk, i, 1) + "` = @id", p)
+			ref ox = split(otras, ",")
+			for i = 0; i < list.count(ox)
+			{
+				ref tc = split(trim(list.str(ox, i)), ".")
+				p<"ot">: tolower(list.str(tc, 0))
+				p<"oc">: tolower(list.str(tc, 1))
+				if dbr.num(db, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND LOWER(table_name) = @ot AND LOWER(column_name) = @oc", p) > 0 { do list.add(cols, trim(list.str(ox, i))) }
+			}
+		}
+		// Un renglón cuenta una vez aunque lo use en dos columnas (origen y destino), y lo que se llama igual se junta
+		new cond {}
+		for i = 0; i < list.count(cols)
+		{
+			ref tc = split(list.str(cols, i), ".")
+			t = list.str(tc, 0)
+			cond<t>: field.dstr(cond, t, "@id = -1") + " OR `" + list.str(tc, 1) + "` = @id"
+		}
+		new cuentas {}
+		ref ts = list.create_from_fields(cond)
+		for i = 0; i < list.count(ts)
+		{
+			t = list.str(ts, i)
+			n = dbr.num(db, "SELECT COUNT(*) FROM `" + t + "` WHERE " + @@(cond, "$" + t), p)
 			if n > 0
 			{
 				nt = t
 				if field.exist(nombres, t) { nt = @@(nombres, "$" + t) }
-				usos = usos + ifstr(usos == "", "", ", ") + nt + " (" + str(n) + ")"
+				cuentas<nt>: field.dnum(cuentas, nt, 0) + n
 			}
 		}
+		usos = ""
+		ref ns = list.create_from_fields(cuentas)
+		for i = 0; i < list.count(ns) { usos = usos + ifstr(usos == "", "", ", ") + list.str(ns, i) + " (" + str(@@(cuentas, "#" + list.str(ns, i))) + ")" }
 		if usos != "" { do rise_error(409, "No se puede eliminar " + que + ": lo usan otros registros: " + usos + ". No se modificó nada.") }
 		return 1
 	}
