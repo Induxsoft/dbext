@@ -101,6 +101,7 @@
   ],
   "script": "/$/dbext/js/dbext.regiones.js",
   "look": {
+   "save_type": "button",
    "bar": "icons",
    "tag": "small",
    "form": ""
