@@ -5,7 +5,19 @@ module "Ejecutar consultas a través del método POST"
     function Run(&db,&params,&data)
     {
         new response { @"success": @true }
+        // Ejecuta el SQL que recibe: apagado salvo que alguien con acceso al servidor cree este archivo
+        if not(file.exists("_config/dbext.run.permitido")) { do rise_error(403,"La ejecución de consultas por Web está desactivada en este servidor.") }
+
         do dbr.apps.action.grant("XBF0")
+
+        // Además del privilegio, el usuario debe pertenecer al grupo de administradores
+        new quien
+        {
+            @"ids": @@(@http_context,"$session/user/ids")
+            @"admins": dbr.security.admins(db)
+        }
+        es_admin = dbr.num(db,"SELECT COUNT(*) FROM sys_session ses INNER JOIN tuser u ON u.sys_pk=ses.iuser INNER JOIN user_usergroup_ ug ON ug.users=u.sys_pk INNER JOIN usergroup g ON g.sys_pk=ug.groups WHERE ses.sys_guid=@ids AND g.groupid=@admins AND IFNULL(ses.sys_deleted,0)=0 AND IFNULL(u.sys_deleted,0)=0 AND IFNULL(u.locked,0)=0 AND IFNULL(g.sys_deleted,0)=0",quien)
+        if not(es_admin > 0) { do rise_error(598,"Sólo un administrador puede ejecutar consultas.") }
 
         sql = trim(@@(data,"$sql"))
         ref result = dbr.list(db,sql,params)

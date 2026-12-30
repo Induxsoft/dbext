@@ -9,7 +9,7 @@ module "model"
 
     function load_query_values(&db,&params)
     {
-        
+        do dbr.apps.action.grant("XB40")
         ref rec=dbr.rec(db,"select ifnull(varinput,'{}') varinput from globalvar where varname=@varname",params)
         if not(isnull(rec))
         {
@@ -164,6 +164,12 @@ module "model"
 
         ref files = ifnull(@@(@http_context,"&request/files"),list.create())
 
+        // Se guardan dentro de web/: nada que el servidor pueda ejecutar o tomar como configuración
+        for i = 0; i < list.count(files)
+        {
+            ref file = list.obj(files,i)
+            if isanyword(tolower(file.extension(@@(file,"$filename"))),".dkl,.dk,.dkh,.dkt,.htt,.map,.config,.php,.phtml,.sh,.py,.dll,.so,._m_,._p_") { do rise_error(500,"Tipo de archivo no permitido") }
+        }
         filename=""
         if trim(@@(data,"$file_name"))!=""
         {

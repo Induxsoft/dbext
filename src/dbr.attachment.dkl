@@ -168,7 +168,9 @@ module ":dbr.attachment"
         attachment_path = dbr.attachment.path(params)
         filename = @@(params,"$filename")
         filepath = path.concat(attachment_path,filename)
-        
+
+        // Ni el nombre ni los parámetros que arman la carpeta pueden subir de nivel
+        if filename == "" || contains(filename,"/") || contains(filename,"\\") || contains("/"+replace(filepath,"\\","/")+"/","/../") { do rise_error(400,"Nombre de archivo no válido.") }
         if not(file.exists(filepath)) { do rise_error(404,"No fue posible encontrar el archivo adjunto solicitado o no existe.") }
         
         // Establecer encabezado de respuesta http
