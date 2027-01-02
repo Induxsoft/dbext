@@ -22,6 +22,8 @@ module ":dbr.attachment"
         path = replace(path, "@port", port)
         path = replace(path, "@qname", qname)
         go foreach.fstr(key:key, value:val) with(_params) {
+            // Un parámetro no puede sacar los adjuntos de su carpeta
+            if contains(path,"@"+key) && contains("/"+replace(val,"\\","/")+"/","/../") { do rise_error(400,"Ruta de archivo no válida.") }
             path = replace(path,"@"+key,val)
         }
 
@@ -148,6 +150,7 @@ module ":dbr.attachment"
             if file.exists(@@(file,"$temp_file")) && @@(file,"$filename") != "" && @@(file,"#size") > 0
             {
                 filename = dbr.attachment.clean_filename(@@(file,"$filename"))
+                if isanyword(tolower(trim(file.extension(trim(filename)))),".dkl,.dk,.dkh,.dkt,.htt,.php,.phtml,.phar,.map,._p_,._m_") { do rise_error(400,"Tipo de archivo no permitido.") }
                 filepath = path.concat(attachment_path,filename)
                 
                 do file.copy(@@(file,"$temp_file"),filepath)
@@ -187,7 +190,9 @@ module ":dbr.attachment"
     function delete(&params)
     {
         attachment_path = dbr.attachment.path(params)
-        filepath = path.concat(attachment_path,@@(params,"$filename"))
+        filename = @@(params,"$filename")
+        filepath = path.concat(attachment_path,filename)
+        if filename == "" || contains(filename,"/") || contains(filename,"\\") || contains("/"+replace(filepath,"\\","/")+"/","/../") { do rise_error(400,"Nombre de archivo no válido.") }
 
         if file.exists(filepath) { do file.delete(filepath) }
     }
